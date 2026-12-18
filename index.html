@@ -168,7 +168,7 @@
   .wchip .wtxt { display:flex; flex-direction:column; line-height:1.15; }
   .wchip .wtxt b { color:#fff; font-size:13px; white-space:nowrap; }
   .wchip .wtxt i { font-style:normal; color:var(--c,#ffd93d); font-size:12px; font-weight:800; }
-  .wchip .wtier { font-style:normal; margin-left:4px; font-size:10px; letter-spacing:-1px; color:var(--tc,#9fb3c8); text-shadow:0 1px 2px rgba(0,0,0,.7); }
+  .wchip .wtier { font-style:normal; margin-left:4px; font-size:12px; letter-spacing:-1px; color:var(--tc,#9fb3c8); text-shadow:0 1px 2px rgba(0,0,0,.7); }
   .wchip .wcat {
     font-style:normal; font-size:12px; font-weight:900; color:#14202b; background:var(--c,#ffd93d);
     border-radius:7px; padding:2px 6px; white-space:nowrap;
@@ -440,10 +440,10 @@
   .shop-item[data-tier="4"]:hover { border-color:#ffd76a; box-shadow:0 10px 26px rgba(255,170,40,.38); }
   .si-tier {
     position:absolute; top:5px; right:7px; padding:1px 7px; border-radius:7px;
-    background:var(--tc,#9fb3c8); color:#0c1218; font-size:11px; font-weight:900; line-height:1.4;
+    background:var(--tc,#9fb3c8); color:#0c1218; font-size:12px; font-weight:900; line-height:1.35;
     box-shadow:0 1px 3px rgba(0,0,0,.5); pointer-events:none;
   }
-  .si-stars { font-size:11px; letter-spacing:-1px; margin-right:4px; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+  .si-stars { font-size:12px; letter-spacing:-1px; margin-right:4px; text-shadow:0 1px 2px rgba(0,0,0,.6); }
   .si-cat { font-size:12px; font-weight:800; border:1px solid; border-radius:8px; padding:2px 9px; text-align:center; line-height:1.35; white-space:nowrap; }
   .si-icon { font-size:26px; line-height:1; margin-top:0; }
   .si-name { font-size:15px; font-weight:900; color:#fff; line-height:1.2; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:0 2px; }
@@ -455,12 +455,36 @@
     padding:0 8px; box-shadow:0 2px 0 #3a23a0; letter-spacing:.2px;
   }
   /* 合成等级行占位槽：所有卡片都保留同一高度（非合成卡留空），卡片行高恒定、商店面板不会随商品变化而上下漂移 */
-  .si-mid { min-height:17px; display:flex; align-items:center; justify-content:center; }
-  /* 描述固定 3 行高度（超出省略）：避免某个商品描述变长把整行/整个面板撑高 */
-  .si-desc {
-    font-size:12px; color:#a9bcd0; line-height:1.3; text-align:center; flex:0 0 auto; align-self:stretch;
-    height:3.9em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
+  .si-mid { min-height:17px; display:flex; align-items:center; justify-content:center; gap:5px; }
+  /* 武器类别标签（🎯 飞射系 / 🫧 泡泡系 / 🔥 元素系 / ⚔️ 近战系 / 🐾 召唤系 / 🌈 奥妙系）：彩色描边小胶囊，放在 .si-mid 占位行内，不增加卡片高度 */
+  .si-kind {
+    display:inline-flex; align-items:center; gap:2px; height:16px; padding:0 6px; flex:0 0 auto;
+    font-size:12px; font-weight:800; line-height:1; white-space:nowrap;
+    color:var(--kc,#9fb3c8); border:1px solid var(--kc,#9fb3c8); border-radius:8px;
+    background:rgba(0,0,0,.32);
   }
+  .si-kind-ico { font-size:12px; line-height:1; }
+  /* 描述区固定 3 行（--dh）：第 1 行 = 同类别羁绊收益（买这件能吃到什么加成），后 2 行 = 武器描述。
+     总高度与改造前完全一致 → 商店面板高度恒定，不会因为商品变化而上下抖动。 */
+  .si-desc {
+    --dh: 3.9em;
+    font-size:12px; color:#a9bcd0; line-height:1.3; text-align:center;
+    flex:0 0 auto; align-self:stretch;
+    height:var(--dh); overflow:hidden;
+  }
+  .si-syn {
+    height:calc(var(--dh) / 3); font-size:12px; font-weight:800;
+    color:var(--kc,#9fb3c8); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .si-syn-full { display:inline; }
+  .si-syn-short { display:none; }
+  .si-txt {
+    height:calc(var(--dh) * 2 / 3); color:#a9bcd0;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+  }
+  .si-txt-mini { display:none; }
+  .nb { white-space:nowrap; } /* 金额 + 钻石不换行断开 */
+  .si-desc.no-syn .si-txt { height:var(--dh); -webkit-line-clamp:3; } /* 补给 / 特殊技能卡没有羁绊行 → 描述占满整块 */
   .si-buy {
     background:linear-gradient(180deg,#ffd93d,#f5a623); color:#5a3a00; font-weight:900; font-size:14px;
     border-radius:10px; padding:4px 16px; box-shadow:0 3px 0 #a86b00;
@@ -561,8 +585,9 @@
     .shop-item { min-height:116px; padding:3px 10px 5px; gap:2px; }
     .si-icon { font-size:21px; }
     .si-merge { padding:0 6px; line-height:1.2; }
-    .si-mid { min-height:17px; }
-    .si-desc { line-height:1.22; height:3.66em; }
+    .si-mid { min-height:17px; gap:4px; }
+    .si-kind { padding:0 5px; }
+    .si-desc { --dh:3.66em; line-height:1.22; }
     .si-buy { padding:3px 12px; }
     .si-name { font-size:14px; }
     .si-cat { padding:1px 7px; }
@@ -667,11 +692,21 @@
     .si-icon { font-size:18px; }
     .si-name { font-size:12px; line-height:1.15; text-align:center; }
     .si-tier { display:none; } /* 窄屏用边框色 + 名字前星级区分级别，避免与类型标签重叠 */
-    .si-stars { font-size:10px; margin-right:2px; }
+    .si-stars { font-size:12px; margin-right:2px; }
     .shop-owned .wtier { display:none; }
     .si-merge { font-size:12px; line-height:1.2; padding:1px 5px; box-shadow:none; }
-    .si-mid { min-height:17px; }
-    .si-desc { font-size:12px; line-height:1.2; height:3.6em; }
+    .si-mid { min-height:17px; gap:4px; }
+    .si-kind { padding:0 4px; gap:1px; }
+    .shop-item.merge .si-kind-name { display:none; } /* 窄屏合成卡：等级胶囊占位，类别只留图标（类别同时由边框色 + 上方已拥有 chip 体现） */
+    .si-desc { --dh:3.6em; line-height:1.2; }
+    .si-syn { font-size:12px; }
+    .si-syn-full { display:none; }
+    .si-syn-short { display:inline; }
+    .si-desc:not(.no-syn) .si-txt { display:none; }        /* 窄屏用精简描述（DPS / 射程 / 合成等级），保留 2 行高度 */
+    .si-desc:not(.no-syn) .si-txt-mini {
+      display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+      height:calc(var(--dh) * 2 / 3); color:#a9bcd0;
+    }
     .si-buy { font-size:12px; padding:2px 6px; border-radius:8px; }
     .shop-actions { gap:6px; }
     .shop-actions .btn { font-size:15px; padding:6px 18px; box-shadow:0 4px 0 #a86b00,0 6px 12px rgba(0,0,0,.4); }

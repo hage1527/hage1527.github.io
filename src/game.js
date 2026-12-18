@@ -115,19 +115,20 @@ const WEAPONS = {
   blossom:  { name: '樱花飞舞', desc: '花瓣旋转扩散', icon: '🌸', baseCd: 1.4, dmg: 10, cat: 'unique', shape: 'feather', behavior: 'ring', count: 6, tier: 1 },
   galaxy:   { name: '银河漩涡', desc: '追踪的星系法球', icon: '🌌', baseCd: 1.0, dmg: 15, cat: 'unique', shape: 'orb', behavior: 'aim', count: 3, homing: 1.8, tier: 2 },
   // 初始武器「奶霸之冠」：专属环形王冠光刃（8 枚旋转金刃、穿透 2、DPS≈53），不再和圣光光环一样是 nova 治疗
-  crown:    { name: '奶霸之冠', desc: '旋转的王冠光刃环（穿透 2）', icon: '👑', baseCd: 3.0, dmg: 20, cat: 'unique', shape: 'star', behavior: 'ring', count: 8, pierce: 2, speed: 250, range: 330, tier: 3 },
+  crown:    { name: '奶霸之冠', desc: '旋转的王冠光刃环（穿透 2）', icon: '👑', baseCd: 3.0, dmg: 20, cat: 'unique', shape: 'star', behavior: 'ring', count: 8, pierce: 2, speed: 250, range: 380, tier: 3 },
   // —— 传说武器（tier 4，第 4 波结束后的商店解锁；武器栏满时可替换掉级别更低的武器）——
-  dragoncannon: { name: '龙息重炮', desc: '三连追踪龙焰重弹贯穿敌群（穿透 4）', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'fire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 560, tier: 4 },
-  tsunami:  { name: '灭世海啸', desc: '十道巨浪席卷四周并减速（穿透 3）', icon: '🌊', baseCd: 1.7, dmg: 26, cat: 'bubble', shape: 'wave', behavior: 'ring', count: 10, pierce: 3, slow: true, speed: 230, range: 340, tier: 4 },
-  volcano:  { name: '熔岩天罚', desc: '天降熔岩巨坑范围爆炸并灼烧', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', burn: true, range: 500, tier: 4 },
-  axe:      { name: '龙神裂天斧', desc: '六道巨斧风刃横扫前方（穿透 4）', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'claw', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 460, tier: 4 },
-  kirin:    { name: '星界麒麟', desc: '四只追踪麒麟圣火撕咬敌人（穿透 2）', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'orb', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 540, tier: 4 },
-  genesis:  { name: '创世星环', desc: '十二枚创世星弹爆发席卷四周（穿透 2）', icon: '💫', baseCd: 1.8, dmg: 30, cat: 'unique', shape: 'star', behavior: 'ring', count: 12, pierce: 2, speed: 300, range: 360, tier: 4 },
+  dragoncannon: { name: '龙息重炮', desc: '三连追踪龙焰重弹贯穿敌群（穿透 4）', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'fire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 620, tier: 4 },
+  tsunami:  { name: '灭世海啸', desc: '十道巨浪席卷四周并减速（穿透 3）', icon: '🌊', baseCd: 1.7, dmg: 26, cat: 'bubble', shape: 'wave', behavior: 'ring', count: 10, pierce: 3, slow: true, speed: 230, range: 400, tier: 4 },
+  volcano:  { name: '熔岩天罚', desc: '天降熔岩巨坑范围爆炸并灼烧', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', burn: true, range: 580, tier: 4 },
+  axe:      { name: '龙神裂天斧', desc: '六道巨斧风刃横扫前方（穿透 4）', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'claw', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 520, tier: 4 },
+  kirin:    { name: '星界麒麟', desc: '四只追踪麒麟圣火撕咬敌人（穿透 2）', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'orb', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 600, tier: 4 },
+  genesis:  { name: '创世星环', desc: '十二枚创世星弹爆发席卷四周（穿透 2）', icon: '💫', baseCd: 1.8, dmg: 30, cat: 'unique', shape: 'star', behavior: 'ring', count: 12, pierce: 2, speed: 300, range: 420, tier: 4 },
 };
 
-// 武器射程（IMPL-FIX-05 追加）：任何武器不再全屏打击，超出射程 / 飞行距离即消失或无法锁定
+// 武器射程（IMPL-FIX-05 追加 / IMPL-FIX-07 放宽）：任何武器不再全屏打击，超出射程 / 飞行距离即消失或无法锁定
 // 瞄准/扇形/环形/陨石按攻击距离；近战/光环/环绕本身就是近身范围（由各自半径公式控制）
-const RANGE_BY_BEHAVIOR = { aim: 520, fan: 420, ring: 300, meteor: 480, melee: 82, nova: 150, orbit: 82 };
+// IMPL-FIX-07：中后期怪群更密，射程整体上调约 15–20%（aim 520→600 / fan 420→500 / ring 300→360 / meteor 480→560），上限仍 ≤620 不全屏
+const RANGE_BY_BEHAVIOR = { aim: 600, fan: 500, ring: 360, meteor: 560, melee: 96, nova: 170, orbit: 96 };
 const weaponRange = (def) => def.range || RANGE_BY_BEHAVIOR[def.behavior] || 480;
 
 // 标称 DPS 估算（用于商店定价）：dmg × count / cd；环绕按 0.45s 命中节奏
@@ -190,6 +191,34 @@ const CATEGORIES = {
 const MAX_WEAPONS = 6;
 const BONUS_KEYS = ['damage', 'fireRate', 'pickup', 'crit', 'armor', 'maxHp'];
 const emptyBonus = () => ({ damage: 0, fireRate: 0, pickup: 0, crit: 0, armor: 0, maxHp: 0 });
+// 羁绊加成文案：{damage:0.18, crit:0.1} → 「伤害+18% 暴击+10%」（护甲 / 生命为固定值，不带百分号）
+const BONUS_LABEL = { damage: '伤害', fireRate: '攻速', pickup: '拾取', crit: '暴击', armor: '护甲', maxHp: '生命' };
+const BONUS_FLAT = { armor: true, maxHp: true };
+function bonusText(b) {
+  if (!b) return '';
+  const out = [];
+  for (const k of BONUS_KEYS) {
+    const v = b[k] || 0;
+    if (!v) continue;
+    out.push(BONUS_FLAT[k] ? `${BONUS_LABEL[k]}+${Math.round(v)}` : `${BONUS_LABEL[k]}+${Math.round(v * 100)}%`);
+  }
+  return out.join(' ');
+}
+// 取某类别在指定档位（2/3/4/5 件）时的羁绊加成，与 computeSynergies 的取档规则保持一致
+function catBonusForTier(catKey, tier) {
+  const c = CATEGORIES[catKey];
+  if (!c) return null;
+  const src = tier >= 5 ? (c.bonus5 || c.bonus4 || c.bonus3 || c.bonus)
+            : tier === 4 ? (c.bonus4 || c.bonus3 || c.bonus)
+            : tier === 3 ? (c.bonus3 || c.bonus) : c.bonus;
+  return src || null;
+}
+// 当前已拥有的某类别武器数量（实时统计，避免读到过期缓存）
+function catOwnedCount(catKey) {
+  let n = 0;
+  for (const k in P.weapons) if (WEAPONS[k] && WEAPONS[k].cat === catKey) n++;
+  return n;
+}
 // 计算当前激活的羁绊加成：同类 2/3/4/5 件四档
 function computeSynergies() {
   const counts = {};
@@ -208,7 +237,7 @@ function computeSynergies() {
                 : tier === 4 ? (c.bonus4 || c.bonus3 || c.bonus)
                 : tier === 3 ? (c.bonus3 || c.bonus) : c.bonus;
       for (const k of BONUS_KEYS) bonus[k] += (src[k] || 0);
-      active.push({ ...c, count: n, tier });
+      active.push({ ...c, count: n, tier, activeBonus: src });
     }
   }
   return { bonus, active, counts };
@@ -226,13 +255,59 @@ const EARLY_DMG_MAX = 0.8, EARLY_RATE_MAX = 0.25, EARLY_WAVES = 5;
 const earlyDecay = (w = wave) => Math.max(0, 1 - Math.max(0, w - 1) / EARLY_WAVES);
 const earlyDmgMul = (w = wave) => 1 + EARLY_DMG_MAX * earlyDecay(w);
 const earlyRateMul = (w = wave) => 1 + EARLY_RATE_MAX * earlyDecay(w);
-const dmgMul = () => P.damage * (1 + (synergyCache.bonus.damage || 0)) * (rageT > 0 ? RAGE_MUL : 1) * earlyDmgMul();
+// 中后期伤害补正（IMPL-FIX-07）：怪群数量与血量在中后期指数成长，单靠武器等级 / 补给跟不上 → 第 7 波起每波全武器伤害 +12%
+//   波次   1–6   7     8     9     10    12    15    20
+//   伤害  1.00  1.12  1.24  1.36  1.48  1.72  2.08  2.68（线性，无上限）
+// 与前期补正一样乘进 dmgMul()，武器、角色技能、灼烧、狂暴、建筑爆炸全部受益；范围类半径另见 updateWeapons
+const LATE_DMG_STEP = 0.12, LATE_DMG_FROM = 6;
+const lateDmgMul = (w = wave) => 1 + LATE_DMG_STEP * Math.max(0, w - LATE_DMG_FROM);
+const dmgMul = () => P.damage * (1 + (synergyCache.bonus.damage || 0)) * (rageT > 0 ? RAGE_MUL : 1) * earlyDmgMul() * lateDmgMul();
 const rateMul = () => P.fireRate * (1 + (synergyCache.bonus.fireRate || 0)) * earlyRateMul();
 const critChance = () => perkState.crit + (synergyCache.bonus.crit || 0);
 const armorTotal = () => P.armor + (synergyCache.bonus.armor || 0);
 const maxHpTotal = () => P.maxHp + (synergyCache.bonus.maxHp || 0);
 // 回血规则（IMPL-FIX-05）：彻底取消持续自动回血；只有升级卡、角色/武器技能、道具（爱心/礼物/药膏）才能回血
 const regenTotal = () => 0;
+// 商店武器卡上的「同类型收益」提示：
+//   新武器卡 → 买下后该类别会变成几件、对应哪一档羁绊收益（例如「同类2→3件 · 伤害+32% 暴击+20%」）
+//   合成卡   → 件数不变，显示该类别当前档位的收益
+//   满阶     → 显示 5 件满阶收益
+function shopSynergyPreview(catKey, isMerge) {
+  const c = CATEGORIES[catKey];
+  if (!c) return null;
+  const n = catOwnedCount(catKey);
+  let head, shortHead, tier;
+  if (isMerge) {
+    tier = n >= 5 ? 5 : n >= 4 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : 0;
+    head = `同类${n}件`;
+    shortHead = tier >= 2 ? `${n}件` : '2件起';
+  } else {
+    const target = Math.min(5, n + 1);
+    tier = target;
+    head = n === 0 ? '同类2件起' : n >= 5 ? '同类5件满阶' : `同类${n}→${target}件`;
+    shortHead = n === 0 ? '2件起' : n >= 5 ? '满阶' : `${n}→${target}件`;
+  }
+  const bonus = tier >= 2 ? (catBonusForTier(catKey, tier) || c.bonus) : c.bonus;
+  const bt = bonusText(bonus);
+  const firstKey = BONUS_KEYS.find(k => (bonus[k] || 0) > 0);
+  const primary = firstKey
+    ? (BONUS_FLAT[firstKey] ? `${BONUS_LABEL[firstKey]}+${Math.round(bonus[firstKey])}` : `${BONUS_LABEL[firstKey]}+${Math.round(bonus[firstKey] * 100)}%`)
+    : '';
+  // 合成卡不会增加件数 → 未满 2 件时提示「2 件起」门槛；新武器卡显示买下后会到的档位
+  const full = isMerge ? (tier >= 2 ? `${head} · ${bt}` : `${head} · 2件起 ${bt}`) : `${head} · ${bt}`;
+  const short = `${shortHead} ${primary}`;
+  const title = `${c.name}：${c.desc}｜${full}`;
+  return { full, short, title, color: c.color, count: n, tier };
+}
+// 当前某类别已激活的羁绊文案（用于 HUD 槽位提示）：例「3 件 伤害+32% 暴击+20%」
+function activeCatBonusText(catKey) {
+  const c = CATEGORIES[catKey];
+  if (!c) return '';
+  const n = catOwnedCount(catKey);
+  const tier = n >= 5 ? 5 : n >= 4 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : 0;
+  if (!tier) return `2 件起 ${bonusText(c.bonus)}`;
+  return `${n} 件 ${bonusText(catBonusForTier(catKey, tier))}`;
+}
 let synergyCache = { bonus: emptyBonus(), active: [], counts: {} };
 function refreshSynergy() {
   synergyCache = computeSynergies();
@@ -256,22 +331,25 @@ let structureGenSeq = 0; // 建筑唯一 id（贯穿判定用）
 //   速度倍率 speedMul(w)= min(1.8, 1 + 0.03*w1)              → wave10 1.27× / wave15 1.42×，上限 1.8×（第 28 波起）
 //   精英概率 eliteChance(w) = w < 4 ? 0 : min(0.40, 0.10 + 0.025*w)（第 4 波 20%，第 10 波 35%，第 12 波起 40%）
 //   精英加成：hp×2.6 / dmg×1.5 / speed×1.15 / xp×3 / 半径×1.25
-//   刷怪率 rate(w) = 0.8 + 0.35*w + 0.02*w²（只/秒）→ wave1≈1.17 / wave5≈3.05 / wave10≈6.3 / wave15≈10.55
-//   存活上限 MAX_ALIVE = 200；wave≥8 起每只额外成组概率 batchChance = min(0.40, 0.15 + 0.025*(wave-8))，触发时一次刷 2 只
+//   刷怪率 rate(w) = min(7.2, 0.8 + 0.33*w + 0.010*w²)（只/秒）→ wave1≈1.14 / wave5≈2.70 / wave10≈5.10 / wave12≈6.20 / wave15 起封顶 7.20
+//   存活上限 MAX_ALIVE = 150（IMPL-FIX-07：200→150，避免屏幕上怪堆成墙）
+//   wave≥8 起每只额外成组概率 batchChance = min(0.30, 0.10 + 0.02*(wave-8))，触发时一次刷 2 只（w10 0.14 / w15 0.24 / w18+ 0.30）
+//   精英（IMPL-FIX-07 减负）：wave≥4 概率 min(0.30, 0.10 + 0.02*w)（w4 0.18 / w5 0.20 / w10 起 0.30），hp×2.2 / dmg×1.5 / speed×1.15 / xp×3 / 半径×1.25
 //   单次受击软上限：普通/精英 ≤ 玩家最大生命 55%，Boss ≤ 72%，避免 15 波后被一击必杀（护甲/回血/升级仍有效）
 //   Boss：hp = 620 * hpMul(w)（与普通怪同步成长）；dmg = 22 * (1 + max(0, w-5)*0.25)（再受 72% 软上限约束）；冲刺/召唤保留，Boss 波 36s
 const ENEMY_HP_K = { lin: 0.18, exp: 1.14 };
 const ENEMY_DMG_K = { lin: 0.18, quad: 0.008 };
 const ENEMY_SPEED_K = { lin: 0.035, cap: 2.0 };
-const ELITE = { minWave: 4, hp: 2.6, dmg: 1.5, speed: 1.15, xp: 3, r: 1.25, chanceBase: 0.10, chanceStep: 0.025, chanceCap: 0.40 };
-const MAX_ALIVE_ENEMIES = 200;
+const ELITE = { minWave: 4, hp: 2.2, dmg: 1.5, speed: 1.15, xp: 3, r: 1.25, chanceBase: 0.10, chanceStep: 0.02, chanceCap: 0.30 };
+const MAX_ALIVE_ENEMIES = 150;
+const SPAWN_RATE_CAP = 7.2;
 const DMG_SOFT_CAP = { normal: 0.55, boss: 0.72 };
 const enemyHpMul = (w) => { const w1 = Math.max(0, w - 1); return (1 + ENEMY_HP_K.lin * w1) * Math.pow(ENEMY_HP_K.exp, w1); };
 const enemyDmgMul = (w) => { const w1 = Math.max(0, w - 1); return 1 + ENEMY_DMG_K.lin * w1 + ENEMY_DMG_K.quad * w1 * w1; };
 const enemySpeedMul = (w) => Math.min(ENEMY_SPEED_K.cap, 1 + ENEMY_SPEED_K.lin * Math.max(0, w - 1));
 const eliteChanceFor = (w) => w < ELITE.minWave ? 0 : Math.min(ELITE.chanceCap, ELITE.chanceBase + ELITE.chanceStep * w);
-const enemySpawnRate = (w) => 0.8 + 0.35 * w + 0.02 * w * w;
-const enemyBatchChance = (w) => w < 8 ? 0 : Math.min(0.40, 0.15 + 0.025 * (w - 8));
+const enemySpawnRate = (w) => Math.min(SPAWN_RATE_CAP, 0.8 + 0.33 * w + 0.010 * w * w);
+const enemyBatchChance = (w) => w < 8 ? 0 : Math.min(0.30, 0.10 + 0.02 * (w - 8));
 
 // ---------- 地图主题（IMPL-FIX-05：每波切换风格，地面配色 + 装饰 + 障碍物都不同） ----------
 // 每波按 themeOffset + (wave-1) 在 THEME_KEYS 里轮换，保证相邻两波风格必定不同；开局随机起点。
@@ -514,12 +592,23 @@ async function boot() {
       tierTable: () => Object.keys(TIERS).map(t => ({ tier: +t, name: TIERS[t].name, count: Object.keys(WEAPONS).filter(k => weaponTier(WEAPONS[k]) === +t).length })),
       earlyMul: (w = wave) => +earlyDmgMul(w).toFixed(3),
       earlyMulTable: () => [1, 2, 3, 4, 5, 6, 7, 8].map(w => [w, +earlyDmgMul(w).toFixed(3), +earlyRateMul(w).toFixed(3)]),
+      lateMul: (w = wave) => +lateDmgMul(w).toFixed(3),
+      lateMulTable: () => [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20].map(w => [w, +lateDmgMul(w).toFixed(3)]),
       weaponTable: () => Object.keys(WEAPONS).map(k => ({
         k, cat: WEAPONS[k].cat, behavior: WEAPONS[k].behavior, tier: weaponTier(WEAPONS[k]),
         count: WEAPONS[k].count || 1, dmg: WEAPONS[k].dmg, cd: WEAPONS[k].baseCd,
         dps: +weaponDps(WEAPONS[k]).toFixed(1), price: weaponPrice(k, 1),
         bonus4: CATEGORIES[WEAPONS[k].cat].bonus4,
       })),
+      // 羁绊类别表（测试用）：含各档加成文案
+      categories: () => Object.keys(CATEGORIES).map(k => {
+        const c = CATEGORIES[k];
+        return {
+          key: k, name: c.name, icon: c.icon, color: c.color, desc: c.desc,
+          tiers: [2, 3, 4, 5].map(t => ({ tier: t, text: bonusText(catBonusForTier(k, t)) })),
+        };
+      }),
+      synergyPreview: (catKey, isMerge = false) => shopSynergyPreview(catKey, isMerge),
       getChoices: () => currentChoices.map(c => c.title),
       getState: () => ({
         wave, waveDuration, waveTimer, kills, level: P.level, xp: P.xp, xpNext: P.xpNext, elapsed,
@@ -537,7 +626,7 @@ async function boot() {
         weapons: Object.keys(P.weapons), weaponCount: Object.keys(P.weapons).length,
         weaponLevels: Object.entries(P.weapons).reduce((m, [k, w]) => { m[k] = w.level; return m; }, {}),
         weaponPaid: Object.entries(P.weapons).reduce((m, [k, w]) => { m[k] = w.paid || 0; return m; }, {}),
-        shopItems: shopItems.map(i => ({ id: i.id, key: i.key, kind: i.kind, name: i.name, price: i.price, sold: i.sold, bought: i.bought, maxBuy: i.maxBuy, level: i.level ?? null, merge: !!i.merge, tier: i.tier || 0, replaceKey: i.replaceKey || null, replaceRefund: i.replaceRefund || 0, desc: i.desc })),
+        shopItems: shopItems.map(i => ({ id: i.id, key: i.key, kind: i.kind, name: i.name, price: i.price, sold: i.sold, bought: i.bought, maxBuy: i.maxBuy, level: i.level ?? null, merge: !!i.merge, tier: i.tier || 0, cat: i.cat || '', replaceKey: i.replaceKey || null, replaceRefund: i.replaceRefund || 0, desc: i.desc })),
         // —— IMPL-FIX-04：建筑 / 礼物 / 狂暴 ——
         structures: structures.filter(s => !s.dead).length,
         // —— IMPL-FIX-05：地图主题 / 障碍物 / 敌方弹幕 / 特殊技能 ——
@@ -1392,7 +1481,8 @@ function updateWeapons(dt) {
       }
       orbitAngle += dt * (1.8 + w.level * 0.12) * rateMul();
       const track = w._track || 0;
-      const R = 62 + w.level * 4 + track * 6;
+      // IMPL-FIX-07：命中半径 e.r+14 → e.r+28、轨道半径 62+4L → 60+2L（更贴近主角），Lv1 覆盖约 20–104px，贴脸敌人也能打到
+      const R = 60 + w.level * 2 + track * 6;
       for (let i = 0; i < arr.length; i++) {
         const sp = arr[i];
         const a = orbitAngle * (track % 2 ? -1 : 1) + (i / arr.length) * Math.PI * 2 + track;
@@ -1401,7 +1491,7 @@ function updateWeapons(dt) {
         const hitAt = sp.hitAt;
         for (const e of enemies) {
           if (e.dead) continue;
-          const rr = e.r + 14;
+          const rr = e.r + 28;
           if (dist2(ox, oy, e.x, e.y) > rr * rr) continue;
           const last = hitAt.get(e.id);
           if (last !== undefined && elapsed - last < 0.45) continue;
@@ -1411,7 +1501,7 @@ function updateWeapons(dt) {
         // 环绕范围也能砸到建筑（不触发敌人暴击/元素逻辑）
         for (const st of structures) {
           if (st.dead) continue;
-          const rr = st.r + 14;
+          const rr = st.r + 28;
           if (dist2(ox, oy, st.x, st.y) > rr * rr) continue;
           const hk = 's' + st.id;
           const last = hitAt.get(hk);
@@ -1457,8 +1547,8 @@ function updateWeapons(dt) {
       // 落点范围爆炸：在射程内最近的敌人附近，或玩家周围 200px 内随机落点
       const mx = target ? target.x + rand(-20, 20) : P.x + rand(-180, 180);
       const my = target ? target.y + rand(-20, 20) : P.y + rand(-180, 180);
-      playFx('boom', mx, my, { scale: 1.3, tint: key === 'thunder' ? 0xffe14d : 0xff7a3d });
-      const rr = 70 + w.level * 6;
+      const rr = 96 + w.level * 8; // IMPL-FIX-07：爆炸半径 70+6L → 96+8L（Lv1 104 → Lv6 144）
+      playFx('boom', mx, my, { scale: 1.3 * rr / 70, tint: key === 'thunder' ? 0xffe14d : 0xff7a3d });
       for (const e of enemies) {
         if (e.dead) continue;
         if (dist2(mx, my, e.x, e.y) < rr * rr) damageEnemy(e, dmg(), mx, my, def);
@@ -1472,14 +1562,14 @@ function updateWeapons(dt) {
     } else if (def.behavior === 'melee') {
       // 近战：范围扇形打击
       if (!target) continue;
-      const reach = 70 + w.level * 5;
+      const reach = 96 + w.level * 6; // IMPL-FIX-07：近战半径 70+5L → 96+6L，扇形半角 1.1 → 1.25 rad
       for (const e of enemies) {
         if (e.dead) continue;
         const ddx = e.x - P.x, ddy = e.y - P.y;
         if (ddx * ddx + ddy * ddy > reach * reach) continue;
         const ang = Math.atan2(ddy, ddx);
         const diff = Math.abs(((ang - aimAng + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-        if (diff < 1.1) {
+        if (diff < 1.25) {
           damageEnemy(e, dmg(), P.x, P.y, def);
           e.kb = 0.14; e.kbx = Math.cos(ang) * 200; e.kby = Math.sin(ang) * 200;
         }
@@ -1492,12 +1582,12 @@ function updateWeapons(dt) {
         const diff = Math.abs(((ang - aimAng + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
         if (diff < 1.1) damageStructure(st, dmg(), P.x, P.y);
       }
-      playFx('pow', P.x + Math.cos(aimAng) * 40, P.y + Math.sin(aimAng) * 40, { scale: 0.7 });
+      playFx('pow', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 0.85 });
       SFX.hit();
     } else if (def.behavior === 'nova') {
-      // 光环：治疗 + 周身震伤
-      playFx('star', P.x, P.y, { scale: 1.6, tint: 0xffe066 });
-      const rr = 120 + w.level * 8;
+      // 光环：治疗 + 周身震伤；IMPL-FIX-07：半径 120+8L → 152+10L（Lv1 162 → Lv6 212）
+      const rr = 152 + w.level * 10;
+      playFx('star', P.x, P.y, { scale: 1.6 * rr / 120, tint: 0xffe066 });
       for (const e of enemies) {
         if (e.dead) continue;
         if (dist2(P.x, P.y, e.x, e.y) < rr * rr) damageEnemy(e, dmg(), P.x, P.y, def);
@@ -1663,7 +1753,7 @@ function spawnEnemy(forceElite = false) {
 
 function spawnEnemies(dt) {
   if (state !== 'playing') return;
-  // 刷怪率 rate(w) = 0.8 + 0.35w + 0.02w²；wave≥8 每 tick 有 batchChance 一次刷 2 只（成组压制）
+  // 刷怪率 rate(w) = min(7.2, 0.8 + 0.33w + 0.010w²)；wave≥8 每 tick 有 batchChance 一次刷 2 只（IMPL-FIX-07 下调，存活上限 150）
   const rate = enemySpawnRate(wave);
   const batchChance = enemyBatchChance(wave);
   spawnAcc += dt * rate;
@@ -2644,13 +2734,16 @@ function syncShopItems() {
       it.sold = false; it.unavailable = '';
       it.price = weaponPrice(it.key, wave, w.level);
       it.desc = `同名合成：两把 Lv.${w.level} ${def0.name} 叠升为 Lv.${w.level + 1}`;
+      it.descShort = `同名合成 Lv.${w.level}→${w.level + 1}`;
     } else if (it.kind === 'weapon') {
       const d = WEAPONS[it.key];
       it.tier = weaponTier(d);
       it.replaceKey = null; it.replaceRefund = 0;
-      const baseDesc = it.baseDesc ?? `新武器：${d.desc} · DPS≈${Math.round(weaponDps(d))} · 射程 ${Math.round(weaponRange(d))}px`;
+      const dps = Math.round(weaponDps(d)), rng = Math.round(weaponRange(d));
+      const baseDesc = it.baseDesc ?? `${d.desc} · DPS≈${dps} · 射程${rng}px`;
       it.baseDesc = baseDesc;
       it.desc = baseDesc;
+      it.descShort = `DPS≈${dps} · 射程${rng}px`;
       if (P.weapons[it.key]) { it.sold = true; it.unavailable = '已拥有'; continue; }
       if (ownedCount >= MAX_WEAPONS) {
         const rk = (wave >= REPLACE_MIN_WAVE && it.tier >= 3) ? findReplaceTarget(it.key) : null;
@@ -2660,7 +2753,9 @@ function syncShopItems() {
         it.replaceKey = rk;
         it.replaceRefund = Math.round((rw.paid || weaponPrice(rk, wave, rw.level)) * 0.5);
         it.price = weaponPrice(it.key, wave, 1);
-        it.desc = `${baseDesc} · 将替换 ${rd.name} Lv.${rw.level}（返还 ${it.replaceRefund} 💎）`;
+        // 替换卡：数值信息优先（2 行内放得下），末尾写明替换目标与返还
+        it.desc = `DPS≈${dps} · 射程${rng}px · 将替换 ${rd.name} Lv.${rw.level}（返还 <span class="nb">${it.replaceRefund}💎</span>）`;
+        it.descShort = `DPS≈${dps} · 返${it.replaceRefund}💎`;
         continue;
       }
       it.sold = false; it.unavailable = '';
@@ -2697,9 +2792,11 @@ function rollShopItems() {
   const newCount = slotsFull ? (pool.length ? 1 : 0) : Math.min(pool.length, randInt(2, 3));
   for (const key of pickNewWeapons(pool, newCount)) {
     const w = WEAPONS[key], tier = weaponTier(w);
-    const desc = `新武器：${w.desc} · DPS≈${Math.round(weaponDps(w))} · 射程 ${Math.round(weaponRange(w))}px`;
+    const dps = Math.round(weaponDps(w)), rng = Math.round(weaponRange(w));
+    const desc = `${w.desc} · DPS≈${dps} · 射程${rng}px`;
+    const descShort = `DPS≈${dps} · 射程${rng}px`;
     items.push({
-      kind: 'weapon', key, merge: false, level: 1, tier, icon: w.icon, name: w.name, desc, baseDesc: desc,
+      kind: 'weapon', key, merge: false, level: 1, tier, icon: w.icon, name: w.name, desc, descShort, baseDesc: desc,
       cat: w.cat, price: weaponPrice(key, wave, 1), sold: false, bought: 0, maxBuy: 1,
     });
   }
@@ -2799,7 +2896,20 @@ function renderShop() {
     const mergeLine = it.kind === 'weapon' && it.merge && !isSold
       ? `<div class="si-merge">Lv.${it.level} → Lv.${it.level + 1}</div>`
       : '';
-    const midLine = `<div class="si-mid">${mergeLine}</div>`;
+    // 武器类别标签（飞射系/泡泡系/元素系/近战系/召唤系/奥妙系）：所有武器卡都显示，放在原本占位的 .si-mid 行里不增加卡片高度
+    const catInfo = it.kind === 'weapon' && it.cat ? CATEGORIES[it.cat] : null;
+    // 同类别羁绊收益：买下这件武器后该类别会到几件、能吃到什么加成（元素系=伤害+暴击 / 泡泡系=攻速+拾取 …）
+    const synInfo = it.kind === 'weapon' && it.cat ? shopSynergyPreview(it.cat, !!it.merge) : null;
+    const catChip = catInfo
+      ? `<span class="si-kind" style="--kc:${catInfo.color}" title="${catInfo.name}：${catInfo.desc}${synInfo ? '｜' + synInfo.title : ''}"><span class="si-kind-ico">${catInfo.icon}</span><span class="si-kind-name">${catInfo.name}</span></span>`
+      : '';
+    const midLine = `<div class="si-mid">${mergeLine}${catChip}</div>`;
+    // 描述区固定 3 行：第 1 行是类别羁绊收益，后 2 行是武器描述（不增加卡片高度）
+    const synLine = synInfo
+      ? `<div class="si-syn" style="--kc:${synInfo.color}" title="${synInfo.title}"><span class="si-syn-full">${synInfo.full}</span><span class="si-syn-short">${synInfo.short}</span></div>`
+      : '';
+    const mini = it.descShort ? `<div class="si-txt-mini">${it.descShort}</div>` : '';
+    const descBlock = `<div class="si-desc${synInfo ? '' : ' no-syn'}">${synLine}<div class="si-txt">${it.desc}</div>${mini}</div>`;
     // 武器级别标识：卡片右上角级别名（传说/史诗/稀有/普通）+ 名字前星级；边框色同步按级别区分
     const tierBadge = tierInfo ? `<div class="si-tier" style="--tc:${tierInfo.color}">${tierInfo.name}</div>` : '';
     const stars = tierInfo ? `<span class="si-stars" style="color:${tierInfo.color}">${tierStars(tier)}</span>` : '';
@@ -2818,7 +2928,7 @@ function renderShop() {
       <div class="si-icon">${it.icon}</div>
       <div class="si-name">${stars}${it.name}</div>
       ${midLine}
-      <div class="si-desc">${it.desc}</div>
+      ${descBlock}
       <div class="si-buy ${canBuy ? '' : 'disabled'}">${label}</div>`;
     if (canBuy) card.addEventListener('click', () => buyShopItem(idx));
     dom.shopItems.appendChild(card);
@@ -2842,7 +2952,7 @@ function renderShopInfo() {
       const w = P.weapons[k];
       const refund = Math.round((w.paid || weaponPrice(k, wave, Math.min(6, w.level))) * 0.5);
       const lastOne = keys.length <= 1;
-      return `<div class="wchip" style="--c:${c.color};--tc:${T.color}" title="${d.name} · ${T.name} Lv.${w.level}">
+      return `<div class="wchip" style="--c:${c.color};--tc:${T.color}" title="${d.name} · ${T.name} Lv.${w.level}｜同类${activeCatBonusText(d.cat)}">
         <span class="wicon">${d.icon}</span>
         <div class="wtxt"><b>${d.name}</b><i>Lv.${w.level}<span class="wtier">${tierStars(weaponTier(d))}</span></i></div>
         <em class="wcat">${c.icon} ${c.name.replace('系', '')}</em>
@@ -2880,7 +2990,8 @@ function renderShopInfo() {
   if (synEl) {
     synEl.innerHTML = synergyCache.active.map(a => {
       const tierTxt = a.tier >= 5 ? '满阶' : a.tier >= 4 ? '四阶' : a.tier >= 3 ? '进阶' : '已激活';
-      return `<div class="synergy-badge" style="border-color:${hexA(a.color, 0.5)};color:${a.color}">
+      const bt = bonusText(a.activeBonus);
+      return `<div class="synergy-badge" style="border-color:${hexA(a.color, 0.5)};color:${a.color}" title="${a.name} ×${a.count} · ${bt}（${tierTxt}）">
         <span class="sc">${a.icon}</span>${a.name} ×${a.count}<span class="sn">${tierTxt}</span>
       </div>`;
     }).join('');
@@ -3099,7 +3210,7 @@ function updateWeaponList() {
     const c = CATEGORIES[d.cat] || { icon: '❔', name: '未知', color: '#9fb3c8' };
     const tier = weaponTier(d), T = TIERS[tier];
     // 图标槽样式：不写全名/大胶囊，完整信息放 title / aria-label 提示
-    const tip = `${d.name} · ${T.name}${tierStars(tier)} · ${c.name} · Lv.${w.level} · 射程 ${Math.round(weaponRange(d))}px · ${d.desc}`;
+    const tip = `${d.name} · ${T.name}${tierStars(tier)} · ${c.name} · Lv.${w.level} · 射程 ${Math.round(weaponRange(d))}px · ${d.desc}｜同类${activeCatBonusText(d.cat)}`;
     entries.push(`<div class="wslot tier-${tier}" data-key="${k}" data-tier="${tier}" style="--c:${c.color};--tb:${T.color};--tg:${hexA(T.color, 0.6)}" title="${tip}" aria-label="${tip}">
       <span class="wslot-tier">${tierStars(tier)}</span>
       <span class="wslot-icon">${d.icon}</span>
@@ -3118,7 +3229,8 @@ function renderSynergyHUD() {
   if (!el) return;
   el.innerHTML = synergyCache.active.map(a => {
     const tierTxt = a.tier >= 5 ? '满阶' : a.tier >= 4 ? '四阶' : a.tier >= 3 ? '进阶' : '已激活';
-    return `<div class="synergy-badge" style="border-color:${hexA(a.color, 0.5)};color:${a.color}" title="${a.name} ×${a.count} · ${a.desc || ''}（${tierTxt}）">
+    const bt = bonusText(a.activeBonus);
+    return `<div class="synergy-badge" style="border-color:${hexA(a.color, 0.5)};color:${a.color}" title="${a.name} ×${a.count} · ${bt}（${tierTxt}）">
       <span class="sc">${a.icon}</span>${a.name} ×${a.count}<span class="sn">${tierTxt}</span>
     </div>`;
   }).join('');
