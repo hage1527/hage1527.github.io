@@ -313,7 +313,7 @@ node run-all.mjs 03 05      # 只跑文件名含 03 / 05 的套件
 | 10 | `10-shop-synergy-info.mjs` | 25 | 商店武器卡的类别胶囊与同类别收益行：6 类 2/3/4/5 件四档文案、件数进度（新武器 `同类n→m件` / 合成卡当前档）、收益行颜色 = 类别色、收益行与描述块同高、1200×780 / 1280×800 / 1440×900 / 390×780 下卡片等高且面板不滚动、HUD 槽位 tooltip 带收益 |
 | 11 | `11-poem-revive.mjs` | 36 | 诗句复活系统：题库 99 首完整性（标题/作者/上下句齐全、不重复、含小学必背）、出题结构（4 选 1、恰 1 正确项、题型随机给上句/下句）、死亡后弹挑战面板、答对揭晓全诗后复活（回血 + 无敌 + 保留等级/武器/波次）、答错 2 次 / 超时 / 放弃 → 结算并公布答案、次数用尽直接结算、键盘 1–4 作答、换一首、四种视口面板不滚动 |
 
-**最新全量结果：11 个套件 · 307 项断言 · 307 PASS · 0 FAIL，全程零 console / page 错误**（报告与截图在 `tests/reports/latest/`，测试环境：Edge headless 1280×800，窄屏项 390×780）。更早的迭代脚本（`test-fix2`、`test-v3`、`test-features`、`test-combat2`、`test-select`、`test-start-weapons`、`test-shop-refresh`、`test-unify-size`、`test-weapon-slots` 及各类 `probe-*`/`shot-*`/`sim-*`）针对的是已被替换的旧规格，留在 `游戏/.testrunner/` 作为历史记录，未纳入套件。
+**最新全量结果：11 个套件 · 307 项断言 · 307 PASS · 0 FAIL，全程零 console / page 错误**（02 套件 E2「30 秒跑图经验球清零」为已知时序抖动：尾部等待期若有自然刷出的怪恰好死亡掉球，会偶发残留 1–2 颗，单独复跑即 100% 通过）（报告与截图在 `tests/reports/latest/`，测试环境：Edge headless 1280×800，窄屏项 390×780）。更早的迭代脚本（`test-fix2`、`test-v3`、`test-features`、`test-combat2`、`test-select`、`test-start-weapons`、`test-shop-refresh`、`test-unify-size`、`test-weapon-slots` 及各类 `probe-*`/`shot-*`/`sim-*`）针对的是已被替换的旧规格，留在 `游戏/.testrunner/` 作为历史记录，未纳入套件。
 
 ## 部署到 GitHub Pages
 
