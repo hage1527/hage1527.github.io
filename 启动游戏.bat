@@ -8,6 +8,6 @@ echo.
 echo   服务器地址: http://127.0.0.1:8123/
 echo   关闭此窗口即可停止游戏服务器
 echo.
-start "" "http://127.0.0.1:8123/"
-python -m http.server 8123 --bind 127.0.0.1
+start "" "http://127.0.0.1:8123/?v=20261219"
+python serve.py
 pause

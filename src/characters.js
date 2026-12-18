@@ -1,16 +1,8 @@
-// 九只奶龙的角色设定与特色技能。
-// 每只对应 assets/characters/<id>.png 一张透明立绘（从用户提供的九宫格抠出）。
-// perk 为技能标识，具体逻辑在 game.js 的 applyPerk / 各 update 钩子中实现。
+// 16 只可选角色：12 只奶龙 + 4 位技能包联动伙伴（佣兵艾莉娅 / 灵狐 / 圣骑士 / 薄荷学妹）。
+// 每只对应 assets/characters/<id>.png 一张立绘。
+// perk 为技能标识，具体逻辑在 game.js 的 updatePerks / hurtPlayer 等钩子中实现。
 
 export const CHARACTERS = [
-  {
-    id: 'morning', label: '早安', name: '早安奶龙', emoji: '🌅',
-    tagline: '睡帽一戴，元气醒来',
-    skillName: '阳光唤醒', skillDesc: '每 6 秒回复 15 点生命，并释放一圈阳光冲击波震伤周围敌人',
-    perk: 'sunrise', accent: '#ffd166',
-    base: { maxHp: 110, speed: 205, damage: 0.95, fireRate: 1.0, pickup: 1.0, armor: 0, regen: 0 },
-    weapon: 'halo', size: 1.06,
-  },
   {
     id: 'eat', label: '开饭啦', name: '干饭奶龙', emoji: '🍚',
     tagline: '干饭最积极，经验全吸走',
@@ -18,22 +10,6 @@ export const CHARACTERS = [
     perk: 'eat', accent: '#ff9f68',
     base: { maxHp: 100, speed: 210, damage: 1.0, fireRate: 1.0, pickup: 1.4, armor: 0, regen: 0 },
     weapon: 'bun', size: 0.96,
-  },
-  {
-    id: 'hm', label: '嗯', name: '傲娇奶龙', emoji: '😏',
-    tagline: '哼，才不是在关心你',
-    skillName: '傲娇气场', skillDesc: '护甲 +5；受到攻击时反弹一圈怒气，震伤贴近的敌人',
-    perk: 'tsundere', accent: '#c8b6ff',
-    base: { maxHp: 105, speed: 205, damage: 1.0, fireRate: 1.0, pickup: 1.0, armor: 5, regen: 0 },
-    weapon: 'claw', size: 1.0,
-  },
-  {
-    id: 'hug', label: '拥抱', name: '拥抱奶龙', emoji: '🤗',
-    tagline: '过来，抱一个！',
-    skillName: '温暖怀抱', skillDesc: '初始武器 Lv.2、拾取范围扩大，贴身敌人会被持续弹开',
-    perk: 'hug', accent: '#ffb3c6',
-    base: { maxHp: 100, speed: 200, damage: 1.0, fireRate: 1.0, pickup: 1.5, armor: 0, regen: 0 },
-    weapon: 'orbit', size: 1.11,
   },
   {
     id: 'thanks', label: '谢谢', name: '谢礼奶龙', emoji: '🙏',
@@ -76,12 +52,85 @@ export const CHARACTERS = [
     weapon: 'heart', size: 0.95,
   },
   {
+    id: 'fist', label: '炎拳', name: '炎拳奶龙', emoji: '🥊',
+    tagline: '拳风带火，近身者退散',
+    skillName: '炎拳震地', skillDesc: '每 7 秒轰出一圈炎浪：震伤并灼烧 150 半径内敌人，基础伤害 +15%',
+    perk: 'fist', accent: '#ff7a3d',
+    base: { maxHp: 105, speed: 205, damage: 1.15, fireRate: 0.95, pickup: 1.0, armor: 3, regen: 0 },
+    weapon: 'fire', size: 1.04,
+  },
+  {
+    id: 'satchel', label: '旅行', name: '旅行奶龙', emoji: '🎒',
+    tagline: '背上行囊，走到哪捡到哪',
+    skillName: '旅行补给', skillDesc: '初始护航泡泡 Lv.2、拾取范围扩大；每 12 秒打开行囊回复 10 点生命并获得 20 金币',
+    perk: 'satchel', accent: '#d9a066',
+    base: { maxHp: 100, speed: 200, damage: 1.0, fireRate: 1.0, pickup: 1.5, armor: 0, regen: 0 },
+    weapon: 'orbit', size: 1.11,
+  },
+  {
+    id: 'starlight', label: '星辉', name: '星辉奶龙', emoji: '✨',
+    tagline: '星光护体，法阵加身',
+    skillName: '星辉护佑', skillDesc: '每 12 秒展开星环：2 秒无敌、回复 10% 最大生命，并释放一圈星辉震伤敌人',
+    perk: 'starlight', accent: '#ffe9a8',
+    base: { maxHp: 110, speed: 205, damage: 0.95, fireRate: 1.0, pickup: 1.0, armor: 0, regen: 0 },
+    weapon: 'halo', size: 1.06,
+  },
+  {
+    id: 'picnic', label: '郊游', name: '郊游奶龙', emoji: '🧢',
+    tagline: '春游去啦，扛揍又抗晒',
+    skillName: '郊游好心情', skillDesc: '所受伤害额外 -12%，护甲 +5；开饭式近战龙爪撕裂贴身敌人',
+    perk: 'picnic', accent: '#9ed8ff',
+    base: { maxHp: 105, speed: 205, damage: 1.0, fireRate: 1.0, pickup: 1.0, armor: 5, regen: 0 },
+    weapon: 'claw', size: 1.0,
+  },
+  {
     id: 'boss', label: '奶霸', name: '奶霸', emoji: '👑',
     tagline: '堕落神明 · 万龙之王',
     skillName: '万龙之王', skillDesc: '被动「龙威」：所受伤害额外 -25%；每 9 秒展开黑羽喷出 8 枚追踪龙焰弹（附带灼烧），并获得 1.5 秒无敌与 8% 最大生命回复',
     perk: 'titan', accent: '#ffcf5c', boss: true,
     base: { maxHp: 190, speed: 215, damage: 1.3, fireRate: 1.15, pickup: 1.5, armor: 5, regen: 0 },
     weapon: 'crown', size: 1.2,
+  },
+  {
+    id: 'phoenix', label: '奶凤', name: '奶凤', emoji: '🕊️',
+    tagline: '圣光化身 · 涅槃不朽',
+    skillName: '涅槃圣光', skillDesc: '被动「圣辉」：所受伤害额外 -20%；每 8 秒展开圣光羽翼，回复 12% 最大生命并震伤 220 半径敌人；生命首次低于 25% 时涅槃重生（回满 + 3 秒无敌，每局 1 次）',
+    perk: 'phoenix', accent: '#ffe9a8', boss: true,
+    base: { maxHp: 170, speed: 210, damage: 1.2, fireRate: 1.1, pickup: 1.4, armor: 4, regen: 0 },
+    weapon: 'phoenixWing', size: 1.18,
+  },
+  // —— 技能包联动伙伴（非奶龙家族；立绘取自工作空间已安装 2D 技能包的现成角色素材：aria-master / attack-fox-hood / attack-paladin / moe_green）——
+  {
+    id: 'aria', label: '剑士', name: '佣兵艾莉娅', emoji: '⚔️',
+    tagline: '剑光所至，寸草不生',
+    skillName: '剑心通明', skillDesc: '移动速度 +10%；每 6 秒向最近敌人方向横扫扇形剑气（160 范围伤害并击退）',
+    perk: 'blade', accent: '#7fd4ff',
+    base: { maxHp: 105, speed: 230, damage: 1.05, fireRate: 1.0, pickup: 1.0, armor: 1, regen: 0 },
+    weapon: 'bone', size: 0.98,
+  },
+  {
+    id: 'fox', label: '灵狐', name: '灵狐', emoji: '🦊',
+    tagline: '风一样的狐狸剑客',
+    skillName: '疾风连击', skillDesc: '攻击速度 +22%、移动速度 +15%；每 7 秒放出 3 枚追踪灵火',
+    perk: 'swift', accent: '#ff9f43',
+    base: { maxHp: 95, speed: 242, damage: 1.0, fireRate: 1.22, pickup: 1.1, armor: 0, regen: 0 },
+    weapon: 'coin', size: 0.96,
+  },
+  {
+    id: 'paladin', label: '圣骑士', name: '圣骑士', emoji: '🛡️',
+    tagline: '圣光庇佑，坚不可摧',
+    skillName: '圣光誓约', skillDesc: '所受伤害 -15%、护甲 +4；每 10 秒圣光震伤 190 范围内敌人并使其减速 1.6 秒',
+    perk: 'oath', accent: '#ffd24a',
+    base: { maxHp: 120, speed: 200, damage: 1.05, fireRate: 0.95, pickup: 1.0, armor: 4, regen: 0 },
+    weapon: 'thunder', size: 1.04,
+  },
+  {
+    id: 'mint', label: '薄荷', name: '薄荷学妹', emoji: '🌿',
+    tagline: '清风拂面，飘忽难捉摸',
+    skillName: '清风步法', skillDesc: '25% 概率闪避伤害；拾取范围 +50%，击杀敌人时 12% 概率回复 2 点生命',
+    perk: 'breeze', accent: '#8dffc4',
+    base: { maxHp: 95, speed: 220, damage: 1.0, fireRate: 1.05, pickup: 1.5, armor: 0, regen: 0 },
+    weapon: 'bubble', size: 1.22,
   },
 ];
 

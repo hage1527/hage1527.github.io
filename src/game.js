@@ -4,10 +4,10 @@ import {
   Application, Container, Graphics, Text, Rectangle,
   Assets, AnimatedSprite, Texture
 } from 'pixi.js';
-import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, makeStructure, makeGiftBox, makeObstacle, makeEnemyShot } from './entities.js';
-import { SFX, startBGM, stopBGM } from './audio.js';
-import { CHARACTERS, getCharacter } from './characters.js';
-import { POEMS, makeQuiz, normalizeLine } from './poems.js';
+import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, BOSS_TYPES, MINI_BOSSES, GRAND_BOSSES, makeStructure, makeGiftBox, makeObstacle, makeEnemyShot } from './entities.js?v=20261219';
+import { SFX, startBGM, stopBGM } from './audio.js?v=20261219';
+import { CHARACTERS, getCharacter } from './characters.js?v=20261219';
+import { POEMS, makeQuiz, normalizeLine } from './poems.js?v=20261219';
 
 // ---------- 全局配置 ----------
 const WORLD_W = 2000, WORLD_H = 1500;
@@ -15,10 +15,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const dist2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
 
-// 升级经验曲线（IMPL-FIX-02 重做）：初始 24，每级 round(need × 1.15 + 15) → 24, 43, 64, 89, 117, 150, 188, 231 …
-// 目标节奏：第 1 波约升 2 级、第 2–4 波每波 1–2 级、中后期每波约 1 级，10 波约 Lv.13–15。
-const XP_NEXT_BASE = 24;
-const xpNextFor = (need) => Math.round(need * 1.15 + 15);
+// 升级经验曲线（放慢前期）：初始 42，每级 round(need × 1.2 + 18) → 42, 68, 100, 138, 184, 239 …
+// 目标节奏：第 1 波约升 1 级、第 2–4 波每波 1 级、中后期每波约 1 级，10 波约 Lv.10–12。
+const XP_NEXT_BASE = 42;
+const xpNextFor = (need) => Math.round(need * 1.2 + 18);
 
 // 减少动态效果：关闭震屏、闪红与 CSS 动画
 const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -50,9 +50,9 @@ const P = {
   hp: 100, maxHp: 100, speed: 210,
   damage: 1, fireRate: 1, pickup: 1, armor: 0, regen: 0,
   level: 1, xp: 0, xpNext: XP_NEXT_BASE,
-  invuln: 0, facing: 1, hitSquash: 0, god: false,
+  invuln: 0, facing: 1, hitSquash: 0, god: false, freezeT: 0, burnT: 0, burnAcc: 0,
   weapons: {}, // key -> { level, cd, paid? }
-  mods: { extraShots: 0, bounce: 0, pierceBonus: 0 }, // 商店特殊技能：多重射击 / 弹射 / 贯通
+  mods: { extraShots: 0, bounce: 0, pierceBonus: 0, reflect: 0, lifesteal: 0, maxHpBonus: 0 }, // 商店特殊技能：多重 / 弹射 / 贯通 / 反弹 / 吸血 / 生命上限
 };
 
 // 武器定义：6 大类别 × 5 把 = 30 把。
@@ -117,13 +117,23 @@ const WEAPONS = {
   galaxy:   { name: '银河漩涡', desc: '追踪的星系法球', icon: '🌌', baseCd: 1.0, dmg: 15, cat: 'unique', shape: 'orb', behavior: 'aim', count: 3, homing: 1.8, tier: 2 },
   // 初始武器「奶霸之冠」：专属环形王冠光刃（8 枚旋转金刃、穿透 2、DPS≈53），不再和圣光光环一样是 nova 治疗
   crown:    { name: '奶霸之冠', desc: '旋转的王冠光刃环（穿透 2）', icon: '👑', baseCd: 3.0, dmg: 20, cat: 'unique', shape: 'star', behavior: 'ring', count: 8, pierce: 2, speed: 250, range: 380, tier: 3 },
+  // 初始武器「涅槃圣羽」：奶凤专属，10 枚旋转圣光羽（穿透 2、带灼烧），与奶霸王冠区分
+  phoenixWing: { name: '涅槃圣羽', desc: '旋转的圣光羽刃环（穿透 2 · 灼烧）', icon: '🕊️', baseCd: 2.6, dmg: 18, cat: 'unique', shape: 'feather', behavior: 'ring', count: 10, pierce: 2, burn: true, speed: 265, range: 400, tier: 3 },
   // —— 传说武器（tier 4，第 4 波结束后的商店解锁；武器栏满时可替换掉级别更低的武器）——
-  dragoncannon: { name: '龙息重炮', desc: '三连追踪龙焰重弹贯穿敌群（穿透 4）', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'fire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 620, tier: 4 },
-  tsunami:  { name: '灭世海啸', desc: '十道巨浪席卷四周并减速（穿透 3）', icon: '🌊', baseCd: 1.7, dmg: 26, cat: 'bubble', shape: 'wave', behavior: 'ring', count: 10, pierce: 3, slow: true, speed: 230, range: 400, tier: 4 },
-  volcano:  { name: '熔岩天罚', desc: '天降熔岩巨坑范围爆炸并灼烧', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', burn: true, range: 580, tier: 4 },
-  axe:      { name: '龙神裂天斧', desc: '六道巨斧风刃横扫前方（穿透 4）', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'claw', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 520, tier: 4 },
-  kirin:    { name: '星界麒麟', desc: '四只追踪麒麟圣火撕咬敌人（穿透 2）', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'orb', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 600, tier: 4 },
-  genesis:  { name: '创世星环', desc: '十二枚创世星弹爆发席卷四周（穿透 2）', icon: '💫', baseCd: 1.8, dmg: 30, cat: 'unique', shape: 'star', behavior: 'ring', count: 12, pierce: 2, speed: 300, range: 420, tier: 4 },
+  // 传说 invested：金色光环弹体 + 命中爆闪 + 闪电链；每持有一把全武器伤害 +18%、暴击 +5%（最多 3 把）
+  dragoncannon: { name: '龙息重炮', desc: '【传说】三连追踪龙焰重弹贯穿敌群（穿透 4）· 金环龙焰 + 闪电链', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'fire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 620, tier: 4 },
+  tsunami:  { name: '灭世海啸', desc: '【传说】十道巨浪席卷四周并减速（穿透 3）· 金环海啸 + 闪电链', icon: '🌊', baseCd: 1.7, dmg: 26, cat: 'bubble', shape: 'wave', behavior: 'ring', count: 10, pierce: 3, slow: true, speed: 230, range: 400, tier: 4 },
+  volcano:  { name: '熔岩天罚', desc: '【传说】天降熔岩巨坑范围爆炸并灼烧 · 金环天罚 + 闪电链', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', burn: true, range: 580, tier: 4 },
+  axe:      { name: '龙神裂天斧', desc: '【传说】六道巨斧风刃横扫前方（穿透 4）· 金环裂天 + 闪电链', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'claw', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 520, tier: 4 },
+  kirin:    { name: '星界麒麟', desc: '【传说】四只追踪麒麟圣火撕咬敌人（穿透 2）· 金环圣火 + 闪电链', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'orb', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 600, tier: 4 },
+  genesis:  { name: '创世星环', desc: '【传说】十二枚创世星弹爆发席卷四周（穿透 2）· 金环星弹 + 闪电链', icon: '💫', baseCd: 1.8, dmg: 30, cat: 'unique', shape: 'star', behavior: 'ring', count: 12, pierce: 2, speed: 300, range: 420, tier: 4 },
+  // —— 扩展武器（新增 6 把，每系 1 把：沿用原有行为/射程/定价规则，形状与弹道各有区分）——
+  javelin:      { name: '雷霆标枪', desc: '高速双矛贯穿一列敌人（穿透 3）', icon: '🔱', baseCd: 0.9, dmg: 20, cat: 'missile', shape: 'bolt', behavior: 'aim', count: 2, pierce: 3, speed: 480, tier: 2 },
+  coral:        { name: '珊瑚弹幕', desc: '扇形喷射泡沫弹幕', icon: '🪸', baseCd: 1.2, dmg: 13, cat: 'bubble', shape: 'bubble', behavior: 'fan', count: 4, speed: 280, tier: 2 },
+  thunderstorm: { name: '雷云风暴', desc: '周身雷环持续放电', icon: '⛈️', baseCd: 2.2, dmg: 15, cat: 'element', shape: 'bolt', behavior: 'ring', count: 7, speed: 270, tier: 3 },
+  scythe:       { name: '收割镰刀', desc: '大范围横扫并击退近身敌人', icon: '🌾', baseCd: 0.9, dmg: 32, cat: 'melee', shape: 'claw', behavior: 'melee', tier: 2 },
+  fairy:        { name: '花仙使者', desc: '两只追踪光灵连续出击', icon: '🧚', baseCd: 0.85, dmg: 17, cat: 'summon', shape: 'feather', behavior: 'aim', count: 2, homing: 2.8, tier: 2 },
+  starfall:     { name: '星陨天降', desc: '召唤星陨连续轰击敌群', icon: '🌠', baseCd: 2.0, dmg: 70, cat: 'unique', shape: 'star', behavior: 'meteor', tier: 2 },
 };
 
 // 武器射程（IMPL-FIX-05 追加 / IMPL-FIX-07 放宽）：任何武器不再全屏打击，超出射程 / 飞行距离即消失或无法锁定
@@ -262,11 +272,18 @@ const earlyRateMul = (w = wave) => 1 + EARLY_RATE_MAX * earlyDecay(w);
 // 与前期补正一样乘进 dmgMul()，武器、角色技能、灼烧、狂暴、建筑爆炸全部受益；范围类半径另见 updateWeapons
 const LATE_DMG_STEP = 0.12, LATE_DMG_FROM = 6;
 const lateDmgMul = (w = wave) => 1 + LATE_DMG_STEP * Math.max(0, w - LATE_DMG_FROM);
-const dmgMul = () => P.damage * (1 + (synergyCache.bonus.damage || 0)) * (rageT > 0 ? RAGE_MUL : 1) * earlyDmgMul() * lateDmgMul();
+// 传说武器：每持有一把，全武器伤害 +18%、暴击率 +5%（最多计 3 把），
+// 且所有传说弹体附带金色光环与一次闪电链——与普通武器拉开质的差距。
+const legendaryCount = () => Object.keys(P.weapons || {}).filter(k => weaponTier(WEAPONS[k]) === 4).length;
+const legendaryStacks = () => Math.min(3, legendaryCount());
+const dmgMul = () => P.damage * (1 + (synergyCache.bonus.damage || 0)) * (1 + legendaryStacks() * 0.18) * (rageT > 0 ? RAGE_MUL : 1) * earlyDmgMul() * lateDmgMul();
 const rateMul = () => P.fireRate * (1 + (synergyCache.bonus.fireRate || 0)) * earlyRateMul();
-const critChance = () => perkState.crit + (synergyCache.bonus.crit || 0);
+// 暴击率封顶 90%（P0-2）：避免冠军 25% + 元素 35% + 传说 15% + 多张致命一击叠加到 ≥100%，
+// 导致 damageEnemy() 的 Math.random() < cc 恒真、100% 暴击 ×2.3 成为无脑主导策略。
+const CRIT_CAP = 0.9;
+const critChance = () => Math.min(CRIT_CAP, perkState.crit + (synergyCache.bonus.crit || 0) + legendaryStacks() * 0.05);
 const armorTotal = () => P.armor + (synergyCache.bonus.armor || 0);
-const maxHpTotal = () => P.maxHp + (synergyCache.bonus.maxHp || 0);
+const maxHpTotal = () => Math.round((P.maxHp + (synergyCache.bonus.maxHp || 0)) * (1 + (P.mods?.maxHpBonus || 0) * 0.12));
 // 回血规则（IMPL-FIX-05）：彻底取消持续自动回血；只有升级卡、角色/武器技能、道具（爱心/礼物/药膏）才能回血
 const regenTotal = () => 0;
 // 商店武器卡上的「同类型收益」提示：
@@ -296,7 +313,7 @@ function shopSynergyPreview(catKey, isMerge) {
     : '';
   // 合成卡不会增加件数 → 未满 2 件时提示「2 件起」门槛；新武器卡显示买下后会到的档位
   const full = isMerge ? (tier >= 2 ? `${head} · ${bt}` : `${head} · 2件起 ${bt}`) : `${head} · ${bt}`;
-  const short = `${shortHead} ${primary}`;
+  const short = `${shortHead}${primary}`; // 窄屏精简行：不加空格，390 宽卡片一行放得下
   const title = `${c.name}：${c.desc}｜${full}`;
   return { full, short, title, color: c.color, count: n, tier };
 }
@@ -362,6 +379,12 @@ const ELITE = { minWave: 4, hp: 2.2, dmg: 1.5, speed: 1.15, xp: 3, r: 1.25, chan
 const MAX_ALIVE_ENEMIES = 150;
 const SPAWN_RATE_CAP = 7.2;
 const DMG_SOFT_CAP = { normal: 0.55, boss: 0.72 };
+// 无限模式血量封顶（P0-1）：hpMul=(1+0.18w1)·1.14^w1 指数增长，w20≈53.3、w45≈2845。
+// 不封顶时小 Boss(680 血)在 w45 达 193 万、远超被封顶的死神(1500×80=12 万)，手感崩塌。
+// 三个封顶值均 > w20 的 53.3，故有限 20 波模式（w≤20）完全不触发、手感不变。
+const BOSS_HP_CAP = 80;     // 死神/大 Boss 倍率上限（沿用原 80）
+const MINI_HP_CAP = 60;     // 小 Boss（熔岩甲虫/霜骨巫妖/暗影蜂后）
+const NORMAL_HP_CAP = 250;  // 普通怪/精英
 const enemyHpMul = (w) => { const w1 = Math.max(0, w - 1); return (1 + ENEMY_HP_K.lin * w1) * Math.pow(ENEMY_HP_K.exp, w1); };
 const enemyDmgMul = (w) => { const w1 = Math.max(0, w - 1); return 1 + ENEMY_DMG_K.lin * w1 + ENEMY_DMG_K.quad * w1 * w1; };
 const enemySpeedMul = (w) => Math.min(ENEMY_SPEED_K.cap, 1 + ENEMY_SPEED_K.lin * Math.max(0, w - 1));
@@ -428,10 +451,10 @@ const OBSTACLE_MIN = 7, OBSTACLE_MAX = 11, OBSTACLE_PLAYER_GAP = 210, OBSTACLE_G
 
 // ---------- 敌方弹药 ----------
 let enemyShots = [];
-const SHOT_R = { darkOrb: 11, rock: 11, fireball: 12 };
+const SHOT_R = { darkOrb: 11, rock: 11, fireball: 12, ice: 11 };
 
 // ---------- 商店特殊技能（多重射击 / 弹射 / 贯通） ----------
-const MOD_CAP = { extraShots: 4, bounce: 8, pierceBonus: 3 };
+const MOD_CAP = { extraShots: 4, bounce: 8, pierceBonus: 3, reflect: 3, lifesteal: 3, maxHpBonus: 3 };
 
 // ---------- 可破坏建筑与礼物（IMPL-FIX-04） ----------
 // 每波开始在地图随机生成 10–14 个建筑（避开玩家 180px、彼此间距 ≥60px、不阻挡移动，只可被攻击破坏）。
@@ -473,11 +496,17 @@ let currentChoices = [];
 let hudTimer = 0;
 let orbitTrackSeq = 0;
 
+// ---------- 局数模式：有限 20 波（死神终战）/ 无限（每 20 波死神再现） ----------
+export const LIMITED_WAVES = 20;
+let gameMode = 'limited';       // 当前开局模式：limited | endless
+let pendingMode = 'limited';    // 菜单/选角界面待开始的模式
+let runComplete = false;        // 有限模式通关标记：阻止结算前再进商店
+
 // 当前选中的角色与玩家自定义名字
 let selectedChar = CHARACTERS[0];
 let heroName = CHARACTERS[0].name;
 // perk 相关运行时状态
-let perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: 0 };
+let perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: 0, critPicks: 0, phoenixUsed: false };
 
 // 触屏摇杆
 let touchActive = false;
@@ -486,6 +515,7 @@ const touchVec = { x: 0, y: 0 };
 // 本地存档
 const LS_BEST = 'nailong_bestWave';
 const LS_CHAR = 'nailong_lastChar';
+const LS_MODE = 'nailong_mode';
 let bestWave = 1;
 
 // ---------- DOM 引用 ----------
@@ -511,6 +541,7 @@ async function boot() {
   await Promise.all([loadFX(), loadCharacters()]);
   initCharSelect();
   bindUI();
+  bindModePicker();
   bindKeys();
   initJoystick();
   updateBestRecord();
@@ -522,14 +553,42 @@ async function boot() {
       spawnEnemy, spawnBoss, startGame, pauseGame, resumeGame,
       openShop, closeShop, buyShopItem, refreshShop, sellWeapon, chooseCard, forceWaveEnd: () => { waveTimer = waveDuration; },
       setGod: (on) => { P.god = !!on; },
-      selectAndStart: (id, name) => {
+      selectAndStart: (id, name, mode) => {
         const c = getCharacter(id);
         pendingChar = c;
+        if (mode === 'limited' || mode === 'endless') pendingMode = mode;
         const inp = $('#hero-name-input');
         inp.value = name || c.name;
         if (name) inp.dataset.edited = '1';
         confirmCharacter();
       },
+      setMode: (m) => { if (m === 'limited' || m === 'endless') { pendingMode = m; saveMode(); syncModePicker(); return pendingMode; } return pendingMode; },
+      bossTypeForWave: (w) => bossTypeForWave(w),
+      bossVisual: () => {
+        const b = enemies.find(e => !e.dead && BOSS_TYPES.has(e.type));
+        if (!b) return null;
+        const ctx = b.sprite.gfx.context;
+        return { type: b.type, name: ENEMY_TYPES[b.type]?.name || b.type, instructions: ctx.instructions.length, w: Math.round(ctx.bounds.width), h: Math.round(ctx.bounds.height) };
+      },
+      spawnWaveBoss: (type) => { const b = spawnWaveBoss(type || bossTypeForWave(wave) || 'boss'); return b ? { type: b.type, name: ENEMY_TYPES[b.type].name, hp: b.hp } : null; },
+      // 测试/截图用：清掉当前 Boss（不计入击杀、不结束波次），再在玩家右侧近距离生成指定 Boss
+      clearBosses: () => {
+        let n = 0;
+        for (const e of enemies) if (!e.dead && BOSS_TYPES.has(e.type)) {
+          e.dead = true; n++;
+          if (e.sprite.parent) e.sprite.parent.removeChild(e.sprite);
+          if (!e.sprite.destroyed) e.sprite.destroy({ children: true });
+        }
+        bossAlive = false;
+        return n;
+      },
+      spawnBossNear: (type) => {
+        const b = spawnWaveBoss(type || bossTypeForWave(wave) || 'boss');
+        b.x = clamp(P.x + 150, 60, WORLD_W - 60); b.y = clamp(P.y, 60, WORLD_H - 60);
+        b.sprite.position.set(b.x, b.y);
+        return { type: b.type, name: ENEMY_TYPES[b.type].name };
+      },
+      victory: () => { runComplete = true; showVictoryPanel(); },
       addWeapon: (k) => {
         if (WEAPONS[k] && Object.keys(P.weapons).length < MAX_WEAPONS) {
           P.weapons[k] = { level: 1, cd: 0, paid: weaponPrice(k) };
@@ -571,7 +630,7 @@ async function boot() {
       waveStats: (w = wave) => buildWaveStats(w),
       weaponPrice: (k, w = wave, lv = 1) => weaponPrice(k, w, lv),
       mergePrice: (k, lv) => weaponPrice(k, wave, lv),
-      weaponInfo: (k) => ({ key: k, name: WEAPONS[k]?.name || '', desc: WEAPONS[k]?.desc || '', pierce: WEAPONS[k]?.pierce || 1, behavior: WEAPONS[k]?.behavior || '', tier: weaponTier(WEAPONS[k]), cat: WEAPONS[k]?.cat || '' }),
+      weaponInfo: (k) => ({ key: k, name: WEAPONS[k]?.name || '', desc: WEAPONS[k]?.desc || '', pierce: WEAPONS[k]?.pierce || 1, behavior: WEAPONS[k]?.behavior || '', tier: weaponTier(WEAPONS[k]), legendary: weaponTier(WEAPONS[k]) === 4, cat: WEAPONS[k]?.cat || '' }),
       spawnGiftAt: (kind, ox = 0, oy = 0) => {
         const k = GIFT_TABLE.some(g => g.kind === kind) ? kind : rollGiftKind();
         spawnGift(k, P.x + ox, P.y + oy);
@@ -646,16 +705,23 @@ async function boot() {
       getChoices: () => currentChoices.map(c => c.title),
       getState: () => ({
         wave, waveDuration, waveTimer, kills, level: P.level, xp: P.xp, xpNext: P.xpNext, elapsed,
+        gameMode, pendingMode, runComplete, limitWaves: LIMITED_WAVES,
         enemies: enemies.filter(e => !e.dead).length,
         enemyTypes: enemies.filter(e => !e.dead).reduce((m, e) => { m[e.type] = (m[e.type] || 0) + 1; return m; }, {}),
         projectiles: projectiles.length, effects: effects.length, dmgTexts: dmgTexts.length,
-        projSample: projectiles.slice(0, 12).map(p => ({ kind: p.kind, pierce: p.pierce, bounce: p.bounce, basePierce: p.basePierce, dmg: +p.dmg.toFixed(2) })),
+        projSample: projectiles.slice(0, 12).map(p => ({ kind: p.kind, pierce: p.pierce, bounce: p.bounce, basePierce: p.basePierce, dmg: +p.dmg.toFixed(2), legendary: !!p.legendary, chain: !!p.chain })),
         orbs: orbs.length, pickups: pickups.length, coins, shopRefreshCost,
         orbList: orbs.slice(0, 24).map(o => ({ x: Math.round(o.x), y: Math.round(o.y), val: o.val })),
         orbDists: orbs.slice(0, 64).map(o => Math.round(Math.sqrt(dist2(o.x, o.y, P.x, P.y)))),
         state, hero: selectedChar.id, heroName, perk: selectedChar.perk,
         hp: P.hp, maxHp: maxHpTotal(), armor: armorTotal(), regen: regenTotal(),
-        damage: P.damage, dmgMul: dmgMul(), rateMul: +rateMul().toFixed(3), crit: critChance(),
+        damage: P.damage, dmgMul: dmgMul(), rateMul: +rateMul().toFixed(3), crit: critChance(), legendaryStacks: legendaryStacks(),
+        dmgParts: {
+          base: +P.damage.toFixed(4), synergy: +(synergyCache.bonus.damage || 0).toFixed(4),
+          legendary: +(1 + legendaryStacks() * 0.18).toFixed(4),
+          early: +earlyDmgMul().toFixed(4), late: +lateDmgMul().toFixed(4),
+          rage: +(rageT > 0 ? RAGE_MUL : 1).toFixed(4),
+        },
         pendingLevelUps, choices: currentChoices.map(c => c.title),
         weapons: Object.keys(P.weapons), weaponCount: Object.keys(P.weapons).length,
         weaponLevels: Object.entries(P.weapons).reduce((m, [k, w]) => { m[k] = w.level; return m; }, {}),
@@ -669,7 +735,7 @@ async function boot() {
         obstacles: obstacles.length,
         obstacleList: obstacles.map(o => ({ id: o.id, type: o.type, x: Math.round(o.x), y: Math.round(o.y), r: o.r })),
         enemyShots: enemyShots.length,
-        enemyShotList: enemyShots.slice(0, 24).map(s => ({ kind: s.kind, x: Math.round(s.x), y: Math.round(s.y), dmg: +s.dmg.toFixed(1) })),
+        enemyShotList: enemyShots.slice(0, 24).map(s => ({ kind: s.kind, x: Math.round(s.x), y: Math.round(s.y), dmg: +s.dmg.toFixed(1), travel: Math.round(s.travel || 0), range: s.range || 420 })),
         mods: { ...P.mods },
         shake: +shake.toFixed(2),
         worldPos: { x: +world.position.x.toFixed(2), y: +world.position.y.toFixed(2) },
@@ -689,6 +755,8 @@ async function boot() {
         playerAlpha: playerSprite ? playerSprite.alpha : 1,
         playerPos: { x: P.x, y: P.y },
         invuln: P.invuln, god: P.god, sleepActive: perkState.sleepActive,
+        freezeT: +(P.freezeT || 0).toFixed(2), burnT: +(P.burnT || 0).toFixed(2),
+        phoenixUsed: perkState.phoenixUsed,
         keysDown: Object.keys(keys).filter(k => keys[k]),
         hurtClass: document.querySelector('#hurt-vignette')?.classList.contains('show') || false,
         hpShake: dom.hpWrap ? dom.hpWrap.classList.contains('shake') : false,
@@ -701,8 +769,8 @@ async function boot() {
         synergy: { active: synergyCache.active.map(a => a.name + ' x' + a.count + ' T' + a.tier), bonus: { ...synergyCache.bonus } },
         eliteScales: enemies.filter(e => e.elite && !e.dead).map(e => e.sprite.scale.x),
         boss: (() => {
-          const b = enemies.find(e => e.type === 'boss' && !e.dead);
-          return b ? { x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, scaleX: b.sprite.scale.x, scaleY: b.sprite.scale.y, baseScale: b.baseScale, burn: b.burn, burnAcc: b.burnAcc, slow: b.slow, burnTick: b.burnTick, dashT: b.dashT, dashCd: b.dashCd } : null;
+          const b = enemies.find(e => !e.dead && BOSS_TYPES.has(e.type));
+          return b ? { type: b.type, name: ENEMY_TYPES[b.type]?.name || b.type, x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, scaleX: b.sprite.scale.x, scaleY: b.sprite.scale.y, baseScale: b.baseScale, burn: b.burn, burnAcc: b.burnAcc, slow: b.slow, burnTick: b.burnTick, dashT: b.dashT, dashCd: b.dashCd, skillPhase: b.skillPhase || 0, skillTimer: +(b.skillTimer || 0).toFixed(2) } : null;
         })(),
         hud: { hp: dom.hpText ? dom.hpText.textContent : '', coin: dom.coinText ? dom.coinText.textContent : '' },
       }),
@@ -874,14 +942,14 @@ function resolveSolids(ent, radius, tx, ty) {
 }
 
 // ---------- 敌方弹药（小 Boss / Boss 技能弹幕） ----------
-function spawnEnemyShot(kind, x, y, ang, speed, dmg, radius) {
+function spawnEnemyShot(kind, x, y, ang, speed, dmg, radius, range = 420) {
   const sp = makeEnemyShot(kind);
   sp.position.set(x, y);
   sp.scale.set(1);
   entityLayer.addChild(sp);
   enemyShots.push({
-    kind, sp, x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
-    dmg, r: radius || SHOT_R[kind] || 9, life: 5.0,
+    kind, sp, x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, speed,
+    dmg, r: radius || SHOT_R[kind] || 9, life: 5.0, range, travel: 0,
   });
 }
 function clearEnemyShots() {
@@ -894,10 +962,12 @@ function updateEnemyShots(dt) {
   for (let i = enemyShots.length - 1; i >= 0; i--) {
     const s = enemyShots[i];
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    s.travel = (s.travel || 0) + (s.speed || Math.sqrt(s.vx * s.vx + s.vy * s.vy)) * dt;
     s.sp.position.set(s.x, s.y);
     if (s.kind === 'rock') s.sp.rotation += dt * 4;
     else if (s.kind === 'fireball') s.sp.rotation = Math.atan2(s.vy, s.vx);
-    let dead = s.life <= 0 || s.x < 0 || s.y < 0 || s.x > WORLD_W || s.y > WORLD_H;
+    // 敌方弹幕有射程上限，不再横穿整个地图；超时/越界/飞满射程都会消失
+    let dead = s.life <= 0 || s.travel > (s.range || 420) || s.x < 0 || s.y < 0 || s.x > WORLD_W || s.y > WORLD_H;
     // 被不可毁坏障碍物挡住
     if (!dead) {
       for (const o of obstacles) {
@@ -943,6 +1013,10 @@ function updateShockwaves(dt) {
 }
 
 // ---------- 加载 pixelfx 精灵图（并行） ----------
+// 字段说明：json/fps/loop/scale 同旧；以下为可选扩展（旧 6 组不填 → 行为完全不变）：
+//   pivot: true     —— 按 json.meta.pixelfx.pivot 换算 anchor（命中点 / 脚底对齐用）
+//   anchor: [x, y]  —— 显式 anchor（精灵表 pivot 被裁切掉或需对齐视觉中心时用）
+//   cropH: n        —— 只取每帧顶部 n 行（素材底部烘焙了地影 / 地面光时，飞行弹体不想要它）
 async function loadFX() {
   const defs = {
     xp:      { json: 'xp-orb',          fps: 30, loop: true,  scale: 0.78 },
@@ -951,6 +1025,30 @@ async function loadFX() {
     boom:    { json: 'small-explosion', fps: 30, loop: false, scale: 0.62, tint: true },
     heart:   { json: 'heart-pickup',    fps: 30, loop: true,  scale: 0.95 },
     star:    { json: 'power-star',      fps: 30, loop: false, scale: 0.8 },
+    // —— 打击反馈三件套（pivot = 命中点，朝右绘制，用命中来向旋转）——
+    // 注：playFx 里实际缩放 = opt.scale × def.scale，下面 scale 已按「峰值画面尺寸 ≈ 旧 pow 命中特效」校准
+    hitSpark:   { json: 'hit-spark',   fps: 30, loop: false, scale: 1.35, pivot: true },
+    critHit:    { json: 'crit-hit',    fps: 30, loop: false, scale: 1.1,  pivot: true },
+    poof:       { json: 'poof',        fps: 30, loop: false, scale: 1.3,  pivot: true },
+    // —— 怪物替换试点（正面绘制，无方向）——
+    // 体型放大（0.62→0.95 / 0.66→1.0）：与 78px 高的奶龙主角同级，不再显得像小不点
+    slime:      { json: 'slime',       fps: 30, loop: true,  scale: 1.0,  anchor: [0.5, 0.818], ground: true },
+    bat:        { json: 'bat',         fps: 30, loop: true,  scale: 1.0,  anchor: [0.5, 0.5] },
+    // —— 新增怪物（中后期出场）：幽灵（远程）/ 毒蛙（跳跃突进）/ 鬼火（高速速射）/ 水母（环形弹幕）——
+    ghost:      { json: 'ghost',       fps: 30, loop: true,  scale: 1.3,  anchor: [0.5, 0.9],   ground: true },
+    frog:       { json: 'frog',        fps: 30, loop: true,  scale: 1.15, anchor: [0.5, 0.909], ground: true },
+    wisp:       { json: 'wisp',        fps: 30, loop: true,  scale: 0.95, anchor: [0.5, 0.923], ground: true },
+    jellyfish:  { json: 'jellyfish',   fps: 30, loop: true,  scale: 0.85, anchor: [0.5, 0.5] },
+    // —— 弹体试点（朝右绘制，pivot = 弹头/前沿）——
+    fireball:   { json: 'fireball',    fps: 30, loop: true,  scale: 0.5 },
+    iceLance:   { json: 'ice-lance',   fps: 30, loop: true,  scale: 0.42 },
+    energyDisc: { json: 'energy-disc', fps: 30, loop: true,  scale: 0.55 },
+    // 金币素材 y48–49 有烘焙地影：裁掉底部 14 行（coin 占 y16–41，中间 y42–47 为空），anchor 对准金币中心 (28, 28.5)
+    coinSpin:   { json: 'coin-spin',   fps: 30, loop: true,  scale: 0.9,  cropH: 42, anchor: [0.5, 0.678] },
+    // 法球素材 y76+ 有地面紫光、pivot 在地面线 (68,104)：裁掉底部 36 行，anchor 对准法球中心 (68, 52)
+    arcaneOrb:  { json: 'arcane-orb',  fps: 30, loop: true,  scale: 0.5,  cropH: 76, anchor: [0.5, 0.684] },
+    // 爪击素材 pivot 在攻击者脚底 (36,84)、爪痕在右上：弹体用爪痕视觉中心 (68, 63) 作 anchor
+    clawSwipe:  { json: 'claw-swipe',  fps: 30, loop: false, scale: 0.75, anchor: [0.531, 0.656] },
   };
   await Promise.all(Object.keys(defs).map(async (key) => {
     const d = defs[key];
@@ -958,12 +1056,17 @@ async function loadFX() {
       fetch(`./assets/fx/${d.json}.json`).then(r => r.json()),
       Assets.load(`./assets/fx/${d.json}.png`),
     ]);
+    const meta = json.meta?.pixelfx || {};
+    const fh = d.cropH && meta.frameSize ? Math.min(d.cropH, meta.frameSize[1]) : null;
     const frames = json.frames.map(f => new Texture({
       source: base.source,
-      frame: new Rectangle(f.frame.x, f.frame.y, f.frame.w, f.frame.h),
+      frame: new Rectangle(f.frame.x, f.frame.y, f.frame.w, fh ? Math.min(fh, f.frame.h) : f.frame.h),
     }));
-    const meta = json.meta?.pixelfx || {};
-    fxTextures[key] = { frames, fps: meta.fps || d.fps, loop: d.loop ?? meta.loop, scale: d.scale, tint: d.tint };
+    let anchor = d.anchor || null;
+    if (!anchor && d.pivot && meta.pivot && meta.frameSize) {
+      anchor = [meta.pivot[0] / meta.frameSize[0], meta.pivot[1] / (fh || meta.frameSize[1])];
+    }
+    fxTextures[key] = { frames, fps: meta.fps || d.fps, loop: d.loop ?? meta.loop, scale: d.scale, tint: d.tint, anchor, ground: !!d.ground };
   }));
 }
 
@@ -986,13 +1089,44 @@ function loadSave() {
     const cid = localStorage.getItem(LS_CHAR);
     const c = CHARACTERS.find(x => x.id === cid);
     if (c) pendingChar = c;
+    const m = localStorage.getItem(LS_MODE);
+    if (m === 'limited' || m === 'endless') pendingMode = m;
   } catch (e) { /* 隐私模式忽略 */ }
 }
 function saveBest() { try { localStorage.setItem(LS_BEST, String(bestWave)); } catch (e) { /* ignore */ } }
 function saveLastChar() { try { localStorage.setItem(LS_CHAR, selectedChar.id); } catch (e) { /* ignore */ } }
+function saveMode() { try { localStorage.setItem(LS_MODE, pendingMode); } catch (e) { /* ignore */ } }
 function updateBestRecord() {
   const el = $('#best-record');
   if (el) el.textContent = bestWave > 1 ? `🏆 最高纪录：第 ${bestWave} 波` : '🏆 还没留下纪录，冲吧！';
+}
+
+// ---------- 局数模式选择 ----------
+function syncModePicker() {
+  document.querySelectorAll('#mode-picker .mode-btn').forEach((b) => {
+    const on = b.dataset.mode === pendingMode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const hint = $('#mode-hint');
+  if (hint) hint.textContent = pendingMode === 'limited'
+    ? `有限模式：共 ${LIMITED_WAVES} 波，第 20 波击败死神即通关`
+    : '无限模式：波次无上限，每 20 波死神都会再度降临';
+}
+function bindModePicker() {
+  const picker = $('#mode-picker');
+  if (!picker) return;
+  picker.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.mode;
+      if (m !== 'limited' && m !== 'endless') return;
+      pendingMode = m;
+      saveMode();
+      syncModePicker();
+      SFX.select();
+    });
+  });
+  syncModePicker();
 }
 
 // ---------- 角色选择界面 ----------
@@ -1058,6 +1192,7 @@ function renderCharDetail(c) {
 function confirmCharacter() {
   const input = $('#hero-name-input');
   selectedChar = pendingChar;
+  gameMode = pendingMode;
   heroName = (input.value || '').trim().slice(0, 10) || selectedChar.name;
   startGame();
 }
@@ -1067,7 +1202,8 @@ function playFx(key, x, y, opt = {}) {
   const d = fxTextures[key];
   if (!d) return null;
   const sp = new AnimatedSprite(d.frames);
-  sp.anchor.set(0.5);
+  if (d.anchor) sp.anchor.set(d.anchor[0], d.anchor[1]); // 新特效：pivot/视觉中心对齐；旧 6 组无 anchor → 仍居中
+  else sp.anchor.set(0.5);
   sp.position.set(x, y);
   sp.scale.set((opt.scale || 1) * d.scale);
   const fps = opt.fps || d.fps;
@@ -1106,7 +1242,7 @@ function bindUI() {
   dom.weaponList = $('#weapon-list');
   dom.synergyList = $('#synergy-list');
   dom.menu = $('#menu'); dom.select = $('#select'); dom.levelup = $('#levelup'); dom.gameover = $('#gameover');
-  dom.shop = $('#shop'); dom.pause = $('#pause'); dom.revive = $('#revive');
+  dom.shop = $('#shop'); dom.pause = $('#pause'); dom.revive = $('#revive'); dom.victory = $('#victory');
   dom.cards = $('#cards');
   dom.goStats = $('#go-stats');
   dom.lvUpNum = $('#lv-up-num'); dom.lvUpLeft = $('#lv-up-left');
@@ -1117,6 +1253,8 @@ function bindUI() {
   dom.shopRefreshBtn = $('#btn-shop-refresh');
   // btn-start 已在 initCharSelect 绑定到 confirmCharacter；btn-restart 用当前角色直接重开
   $('#btn-restart').addEventListener('click', startGame);
+  $('#btn-victory-restart').addEventListener('click', startGame);
+  $('#btn-victory-menu').addEventListener('click', quitToMenu);
   $('#btn-shop-next').addEventListener('click', closeShop);
   $('#btn-shop-refresh').addEventListener('click', refreshShop);
   $('#btn-resume').addEventListener('click', resumeGame);
@@ -1254,6 +1392,7 @@ function cleanupWorld() {
   }
   for (const p of projectiles) {
     if (p.sp && !p.sp.destroyed) { if (p.sp.parent) p.sp.parent.removeChild(p.sp); p.sp.destroy(); }
+    if (p.aura && !p.aura.destroyed) { if (p.aura.parent) p.aura.parent.removeChild(p.aura); p.aura.destroy(); }
   }
   for (const o of orbs) {
     if (o.sp && !o.sp.destroyed) { if (o.sp.parent) o.sp.parent.removeChild(o.sp); o.sp.destroy(); }
@@ -1305,16 +1444,17 @@ function startGame() {
     x: WORLD_W / 2, y: WORLD_H / 2, vx: 0, vy: 0,
     hp: b.maxHp, maxHp: b.maxHp, speed: b.speed,
     damage: b.damage, fireRate: b.fireRate, pickup: b.pickup, armor: b.armor, regen: b.regen,
-    level: 1, xp: 0, xpNext: XP_NEXT_BASE, invuln: 0, facing: 1, hitSquash: 0,
+    level: 1, xp: 0, xpNext: XP_NEXT_BASE, invuln: 0, facing: 1, hitSquash: 0, freezeT: 0, burnT: 0, burnAcc: 0,
     weapons: { [startWeapon]: { level: 1, cd: 0, paid: weaponPrice(startWeapon, 1, 1, 1) } },
-    mods: { extraShots: 0, bounce: 0, pierceBonus: 0 },
+    mods: { extraShots: 0, bounce: 0, pierceBonus: 0, reflect: 0, lifesteal: 0, maxHpBonus: 0 },
   });
   // 角色专属开局加成（统一只带 1 把武器）
-  if (selectedChar.perk === 'hug') P.weapons[startWeapon].level = 2; // 拥抱：初始武器 Lv.2
+  if (selectedChar.perk === 'satchel') P.weapons[startWeapon].level = 2; // 旅行奶龙：初始护航泡泡 Lv.2
   refreshSynergy(); // 计算初始羁绊
-  wave = 1; waveTimer = 0; waveDuration = 26; spawnAcc = 0; kills = 0; elapsed = 0; coins = 0; bossAlive = false; shake = 0;
+  wave = 1; waveTimer = 0; waveDuration = 26; spawnAcc = 0; kills = 0; elapsed = 0; coins = 0; bossAlive = false; shake = 0; runComplete = false; gameMode = pendingMode;
   revivesLeft = REVIVE_MAX; reviveQuiz = null; reviveWrong = 0; reviveTime = 0; reviveRerollLeft = 1; reviveLastTitle = '';
   rageT = 0;
+  boughtMods = new Set();
   giftStats = { spawned: 0, picked: 0, coin: 0, heal: 0, xp: 0, rage: 0, coinTotal: 0, xpTotal: 0 };
   // 第 1 波地图主题（随机起点，之后每波轮换）
   themeOffset = randInt(0, THEME_KEYS.length - 1);
@@ -1322,7 +1462,7 @@ function startGame() {
   spawnObstacles(); // 不可毁坏障碍物（与主题对应）
   spawnStructures(); // 每波开始：清掉旧建筑并随机生成 10–14 个新建筑
   camX = P.x - app.screen.width / 2; camY = P.y - app.screen.height / 2;
-  perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: selectedChar.perk === 'champion' ? 0.25 : 0 };
+  perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: selectedChar.perk === 'champion' ? 0.25 : 0, critPicks: 0, phoenixUsed: false };
 
   playerSprite = makeNailong(charTextures[selectedChar.id], selectedChar.size || 1);
   playerSprite.position.set(P.x, P.y);
@@ -1332,6 +1472,7 @@ function startGame() {
   dom.menu.style.display = 'none';
   dom.select.style.display = 'none';
   dom.gameover.style.display = 'none';
+  if (dom.victory) dom.victory.style.display = 'none';
   dom.levelup.style.display = 'none';
   dom.shop.style.display = 'none';
   dom.pause.style.display = 'none';
@@ -1342,7 +1483,7 @@ function startGame() {
   saveLastChar();
   updateHUD(); updateWeaponList();
   SFX.wave(); startBGM();
-  showBanner(`${heroName} · 第 1 波 · ${THEMES[currentTheme].emoji}${THEMES[currentTheme].name}`);
+  showBanner(`${heroName} · ${gameMode === 'limited' ? `第 1/${LIMITED_WAVES} 波` : '无限模式 · 第 1 波'} · ${THEMES[currentTheme].emoji}${THEMES[currentTheme].name}`);
 }
 
 function showBanner(text) {
@@ -1361,6 +1502,19 @@ function update(ticker) {
   elapsed += dt;
   waveTimer += dt;
   if (rageT > 0) rageT = Math.max(0, rageT - dt);
+  // 熔岩甲虫岩浆灼烧：每 0.5s 掉当前最大生命 3%（可被无敌帧规避）
+  if (P.burnT > 0) {
+    P.burnT = Math.max(0, P.burnT - dt);
+    P.burnAcc += dt;
+    if (P.burnAcc >= 0.5) {
+      P.burnAcc -= 0.5;
+      if (P.invuln <= 0 && !P.god) {
+        const bd = Math.max(1, Math.round(maxHpTotal() * 0.03));
+        P.hp -= bd;
+        spawnDmgText('-' + bd, P.x, P.y - 46, 0xff7a3d, false, { noJitter: true, vy: -18 });
+      }
+    }
+  }
 
   movePlayer(dt);
   updateWeapons(dt);
@@ -1389,24 +1543,56 @@ function update(ticker) {
 // ---------- 各奶龙特色技能（持续型） ----------
 function updatePerks(dt) {
   const perk = selectedChar.perk;
-  // 早安：每 6 秒回血 15 + 阳光冲击波
-  if (perk === 'sunrise') {
+  // 炎拳：每 7 秒轰出一圈炎浪，震伤并灼烧近身敌人
+  if (perk === 'fist') {
     perkState.sunrise += dt;
-    if (perkState.sunrise >= 6) {
-      perkState.sunrise -= 6;
-      if (P.hp < maxHpTotal()) {
-        P.hp = Math.min(maxHpTotal(), P.hp + 15);
-        SFX.heal();
-        spawnDmgText('+15', P.x, P.y - 44, 0x7dff9b);
-      }
-      // 阳光波：震伤周围 130 半径内敌人
-      playFx('star', P.x, P.y, { scale: 1.3, tint: 0xffe066 });
+    if (perkState.sunrise >= 7) {
+      perkState.sunrise -= 7;
+      playFx('boom', P.x, P.y, { scale: 1.7, tint: 0xff7a3d });
+      showBanner('🥊 炎拳震地！');
       let hit = false;
       for (const e of enemies) {
         if (e.dead) continue;
-        if (dist2(P.x, P.y, e.x, e.y) < 130 * 130) { damageEnemy(e, 22 * dmgMul(), P.x, P.y); hit = true; }
+        if (dist2(P.x, P.y, e.x, e.y) < 150 * 150) {
+          damageEnemy(e, 42 * dmgMul(), P.x, P.y);
+          e.burn = Math.max(e.burn || 0, 2.5);
+          e.burnTick = Math.max(e.burnTick || 0, 7);
+          hit = true;
+        }
       }
       if (hit) SFX.explode();
+    }
+  }
+  // 旅行：每 12 秒打开行囊，回血 + 金币
+  if (perk === 'satchel') {
+    perkState.sunrise += dt;
+    if (perkState.sunrise >= 12) {
+      perkState.sunrise -= 12;
+      const m = maxHpTotal();
+      const hv = Math.min(10, m - P.hp);
+      if (hv > 0) { P.hp += hv; SFX.heal(); spawnDmgText('+' + hv, P.x, P.y - 44, 0x7dff9b); }
+      coins += 20; updateHUD();
+      playFx('star', P.x, P.y, { scale: 1.2, tint: 0xd9a066 });
+      showBanner('🎒 旅行补给：+20 金币' + (hv > 0 ? ' · +' + hv + ' 生命' : ''));
+    }
+  }
+  // 星辉：每 12 秒展开星环，2 秒无敌 + 回血 10% + 星辉冲击波
+  if (perk === 'starlight') {
+    perkState.sunrise += dt;
+    if (perkState.sunrise >= 12) {
+      perkState.sunrise -= 12;
+      const m = maxHpTotal();
+      const hv = Math.round(m * 0.1);
+      P.hp = Math.min(m, P.hp + hv);
+      P.invuln = Math.max(P.invuln, 2);
+      SFX.levelup();
+      showBanner('✨ 星辉护佑！');
+      playFx('star', P.x, P.y, { scale: 2.0, tint: 0xffe9a8 });
+      spawnDmgText('+' + hv, P.x, P.y - 44, 0x7dff9b);
+      for (const e of enemies) {
+        if (e.dead) continue;
+        if (dist2(P.x, P.y, e.x, e.y) < 180 * 180) damageEnemy(e, 38 * dmgMul(), P.x, P.y);
+      }
     }
   }
   // 晚安：低血自动无敌 2 秒（22 秒 CD）
@@ -1424,17 +1610,6 @@ function updatePerks(dt) {
         SFX.levelup();
         playFx('star', P.x, P.y, { scale: 1.1, tint: 0x9fb8ff });
         showBanner('🌙 安眠庇护！');
-      }
-    }
-  }
-  // 拥抱：持续把贴身敌人弹开（60 半径内）
-  if (perk === 'hug') {
-    for (const e of enemies) {
-      if (e.dead) continue;
-      const d2v = dist2(P.x, P.y, e.x, e.y);
-      if (d2v < 60 * 60 && d2v > 1) {
-        const a = Math.atan2(e.y - P.y, e.x - P.x);
-        e.kb = 0.12; e.kbx = Math.cos(a) * 180; e.kby = Math.sin(a) * 180;
       }
     }
   }
@@ -1461,6 +1636,105 @@ function updatePerks(dt) {
       SFX.shoot();
     }
   }
+  // 奶凤：涅槃圣光（特殊款，与奶霸同级）
+  //   被动「圣辉」：所受伤害额外 -20%（见 hurtPlayer）
+  //   主动：每 8 秒展开圣光羽翼，回复 12% 最大生命 + 震伤 220 半径敌人 + 4 枚追踪圣羽
+  //   涅槃：生命首次低于 25% 时回满 + 3 秒无敌（每局 1 次）
+  if (perk === 'phoenix') {
+    perkState.sunrise += dt;
+    if (perkState.sunrise >= 8) {
+      perkState.sunrise -= 8;
+      playFx('star', P.x, P.y, { scale: 2.0, tint: 0xfff3b0 });
+      SFX.heal();
+      showBanner('🕊️ 圣光羽翼！');
+      const m = maxHpTotal();
+      const hv = Math.round(m * 0.12);
+      P.hp = Math.min(m, P.hp + hv);
+      spawnDmgText('+' + hv, P.x, P.y - 44, 0xfff3b0);
+      let hit = false;
+      for (const e of enemies) {
+        if (e.dead) continue;
+        if (dist2(P.x, P.y, e.x, e.y) < 220 * 220) {
+          damageEnemy(e, 36 * dmgMul(), P.x, P.y);
+          hit = true;
+        }
+      }
+      if (hit) SFX.explode();
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + elapsed;
+        spawnProj('feather', P.x, P.y, a, 320, 26 * dmgMul(), 1, { homing: 3.0, tint: 0xfff3b0 }, 560);
+      }
+    }
+    if (!perkState.phoenixUsed && P.hp > 0 && P.hp < maxHpTotal() * 0.25) {
+      perkState.phoenixUsed = true;
+      playFx('boom', P.x, P.y, { scale: 2.6, tint: 0xfff3b0 });
+      P.hp = maxHpTotal();
+      P.invuln = Math.max(P.invuln, 3);
+      SFX.levelup();
+      showBanner('🕊️ 涅槃重生！');
+      for (const e of enemies) {
+        if (e.dead) continue;
+        if (dist2(P.x, P.y, e.x, e.y) < 260 * 260) damageEnemy(e, 60 * dmgMul(), P.x, P.y);
+      }
+    }
+  }
+  // 佣兵艾莉娅：每 6 秒向最近敌人方向横扫扇形剑气（160 范围伤害 + 击退）
+  if (perk === 'blade') {
+    perkState.sunrise += dt;
+    if (perkState.sunrise >= 6) {
+      perkState.sunrise -= 6;
+      const tgt = nearestEnemy(420);
+      const ang = tgt ? Math.atan2(tgt.y - P.y, tgt.x - P.x) : (P.facing < 0 ? Math.PI : 0);
+      playFx('pow', P.x + Math.cos(ang) * 52, P.y + Math.sin(ang) * 52, { scale: 1.0, tint: 0x7fd4ff });
+      showBanner('⚔️ 剑心通明！');
+      let hit = false;
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const ddx = e.x - P.x, ddy = e.y - P.y;
+        if (ddx * ddx + ddy * ddy > 160 * 160) continue;
+        const ea = Math.atan2(ddy, ddx);
+        const diff = Math.abs(((ea - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (diff < 1.15) {
+          damageEnemy(e, 46 * dmgMul(), P.x, P.y);
+          e.kb = 0.14; e.kbx = Math.cos(ea) * 180; e.kby = Math.sin(ea) * 180;
+          hit = true;
+        }
+      }
+      if (hit) SFX.hit();
+    }
+  }
+  // 灵狐：每 7 秒放出 3 枚追踪灵火
+  if (perk === 'swift') {
+    perkState.sunrise += dt;
+    if (perkState.sunrise >= 7) {
+      perkState.sunrise -= 7;
+      showBanner('🦊 疾风连击！');
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + elapsed;
+        spawnProj('fire', P.x, P.y, a, 330, 26 * dmgMul(), 1, { homing: 3.2, tint: 0xff9f43 }, 560);
+      }
+      SFX.shoot();
+    }
+  }
+  // 圣骑士：每 10 秒圣光震伤 190 范围并减速 1.6 秒
+  if (perk === 'oath') {
+    perkState.sunrise += dt;
+    if (perkState.sunrise >= 10) {
+      perkState.sunrise -= 10;
+      playFx('star', P.x, P.y, { scale: 1.9, tint: 0xffd24a });
+      showBanner('🛡️ 圣光誓约！');
+      let hit = false;
+      for (const e of enemies) {
+        if (e.dead) continue;
+        if (dist2(P.x, P.y, e.x, e.y) < 190 * 190) {
+          damageEnemy(e, 46 * dmgMul(), P.x, P.y);
+          e.slow = Math.max(e.slow || 0, 1.6);
+          hit = true;
+        }
+      }
+      if (hit) SFX.explode();
+    }
+  }
 }
 
 function movePlayer(dt) {
@@ -1476,8 +1750,11 @@ function movePlayer(dt) {
     if (len > 1) { dx /= len; dy /= len; }
     if (dx < 0) P.facing = -1; else if (dx > 0) P.facing = 1;
   }
-  P.x = clamp(P.x + dx * P.speed * dt, 24, WORLD_W - 24);
-  P.y = clamp(P.y + dy * P.speed * dt, 24, WORLD_H - 24);
+  // 霜骨巫妖「绝对零度」冻结：移速减半
+  const freezeMul = P.freezeT > 0 ? 0.5 : 1;
+  if (P.freezeT > 0) P.freezeT = Math.max(0, P.freezeT - dt);
+  P.x = clamp(P.x + dx * P.speed * freezeMul * dt, 24, WORLD_W - 24);
+  P.y = clamp(P.y + dy * P.speed * freezeMul * dt, 24, WORLD_H - 24);
   if (obstacles.length) resolveSolids(P, 16); // 不可毁坏障碍物：不能直接走过去
   playerSprite.position.set(P.x, P.y);
 
@@ -1516,8 +1793,9 @@ function updateWeapons(dt) {
       if (!arr) { arr = orbitByWeapon[key] = []; if (w._track == null) w._track = orbitTrackSeq++; }
       const want = 2 + Math.min(3, levelShots);
       while (arr.length < want) {
-        const sp = makeProjectile(def.shape);
-        sp.scale.set(1.15);
+        const sp = makeProjectileSprite(def.shape);
+        // 环绕体略微放大（手绘图形 1.15×；pixelfx 动画在其 def.scale 上乘 1.15）
+        if (sp._fxAnim) sp.scale.set(sp._fxBaseScale * 1.15); else sp.scale.set(1.15);
         sp.hitAt = new Map();
         entityLayer.addChild(sp);
         arr.push(sp);
@@ -1597,6 +1875,10 @@ function updateWeapons(dt) {
       const my = target ? target.y + rand(-20, 20) : P.y + rand(-180, 180);
       const rr = 96 + w.level * 8; // IMPL-FIX-07：爆炸半径 70+6L → 96+8L（Lv1 104 → Lv6 144）
       playFx('boom', mx, my, { scale: 1.3 * rr / 70, tint: key === 'thunder' ? 0xffe14d : 0xff7a3d });
+      if (weaponTier(def) === 4) {
+        playFx('star', mx, my, { scale: 2.0 * rr / 70, tint: 0xffd54a });
+        if (!reduceMotion) shake = Math.max(shake, 8);
+      }
       for (const e of enemies) {
         if (e.dead) continue;
         if (dist2(mx, my, e.x, e.y) < rr * rr) damageEnemy(e, dmg(), mx, my, def);
@@ -1630,7 +1912,8 @@ function updateWeapons(dt) {
         const diff = Math.abs(((ang - aimAng + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
         if (diff < 1.1) damageStructure(st, dmg(), P.x, P.y);
       }
-      playFx('pow', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 0.85 });
+      playFx('pow', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 0.85, tint: weaponTier(def) === 4 ? 0xffd54a : undefined });
+      if (weaponTier(def) === 4) playFx('star', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 1.3, tint: 0xffd54a });
       SFX.hit();
     } else if (def.behavior === 'nova') {
       // 光环：治疗 + 周身震伤；IMPL-FIX-07：半径 120+8L → 152+10L（Lv1 162 → Lv6 212）
@@ -1664,47 +1947,88 @@ function nearestEnemy(maxR = Infinity, fromX = P.x, fromY = P.y) {
   return best;
 }
 
+// ---------- 投射物外观：pixelfx 弹体动画 ----------
+// 这 6 种形状的弹体换成 pixelfx 精灵动画（朝右绘制）；不在表内的形状继续走 entities.js 的 Graphics 手绘。
+// 注意：动画弹体带 _fxAnim / _fxBaseScale 标记，spawnProj 里跳过 tint、旋转与旋转动画（不破坏已烘焙色板）。
+const SHAPE_FX = { fire: 'fireball', ice: 'iceLance', dart: 'energyDisc', coin: 'coinSpin', orb: 'arcaneOrb', claw: 'clawSwipe' };
+function makeProjectileSprite(kind) {
+  const fxKey = SHAPE_FX[kind];
+  const d = fxKey ? fxTextures[fxKey] : null;
+  if (!d) return makeProjectile(kind);
+  const sp = new AnimatedSprite(d.frames);
+  const anc = d.anchor || [0.5, 0.5];
+  sp.anchor.set(anc[0], anc[1]);
+  sp.animationSpeed = d.fps / 60;
+  // 弹体存活期间循环播放（claw-swipe 原素材是 one-shot，飞行中停在末帧会「定格」）
+  sp.loop = true;
+  sp.scale.set(d.scale);
+  sp.play();
+  sp._fxAnim = true;
+  sp._fxBaseScale = d.scale;
+  return sp;
+}
+
 function spawnProj(kind, x, y, ang, speed, dmg, pierce = 1, def, range = 480) {
   if (!(pierce >= 1)) pierce = 1; // 未配置穿透的弹药一律只命中 1 个目标
   // 商店特殊技能：贯通强化让所有子弹穿透 +N；弹射强化赋予弹射次数
   const modPierce = P.mods.pierceBonus || 0;
   const basePierce = pierce;
   pierce = pierce + modPierce;
-  const sp = makeProjectile(kind);
+  const sp = makeProjectileSprite(kind);
   sp.position.set(x, y);
-  sp.rotation = ang + (kind === 'spike' || kind === 'needle' || kind === 'bone' ? Math.PI / 2 : 0);
+  // pixelfx 弹体素材本身就是朝右绘制 → rotation 直接用飞行角；手绘 spike/needle/bone 是竖直绘制才补 π/2
+  sp.rotation = sp._fxAnim ? ang : ang + (kind === 'spike' || kind === 'needle' || kind === 'bone' ? Math.PI / 2 : 0);
   // 用类别/形状色调区分投射物（包子/爱心保持原色；火焰弹默认原色，奶霸龙焰可染色）
-  if (kind !== 'bun' && kind !== 'heart') {
+  // pixelfx 弹体色板已烘焙在素材里 → 不再 tint（否则整体被染成单色）
+  if (!sp._fxAnim && kind !== 'bun' && kind !== 'heart') {
     const tint = def?.tint || projColor(kind);
     // 已自带配色的形状不覆盖，仅对纯白系（以及需要染色的火焰弹）上色
     if (kind === 'needle' || kind === 'bone' || kind === 'dart' || kind === 'claw' || kind === 'feather' || (kind === 'fire' && def?.tint != null)) sp.tint = tint;
   }
   entityLayer.addChild(sp);
+  // 传说弹体：金色双层光环 + 更大体积 + 闪电链，视觉与实战都明显强于普通弹
+  const legendary = !!(def && weaponTier(def) === 4);
+  let aura = null;
+  if (legendary) {
+    aura = new Graphics();
+    aura.circle(0, 0, 14).stroke({ width: 2.4, color: 0xffd54a, alpha: 0.7 });
+    aura.circle(0, 0, 21).stroke({ width: 1.2, color: 0xffffff, alpha: 0.32 });
+    aura.position.set(x, y);
+    entityLayer.addChild(aura);
+    sp.scale.set(sp._fxAnim ? sp._fxBaseScale * 1.4 : 1.4);
+  }
   const proj = {
-    sp, x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+    sp, aura, legendary, x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
     dmg, pierce, basePierce, life: 2.8, hit: new Set(), kind, speed, def,
     range: range || 480, travel: 0,
-    homing: def?.homing || 0, burn: !!def?.burn, slow: !!def?.slow, chain: !!def?.chain,
+    homing: def?.homing || 0, burn: !!def?.burn, slow: !!def?.slow, chain: !!def?.chain || legendary,
     bounce: P.mods.bounce || 0,
     target: null, rf: 0,
   };
   projectiles.push(proj);
-  if (kind === 'bun' || kind === 'coin' || kind === 'star') { sp.rotation = 0; sp.onRender = () => { sp.rotation += 0.22; }; }
+  // 金币自带 coin-spin 动画 → 不再叠 onRender 自转（其余 bun/star 手绘弹仍保持原自转）
+  if (!sp._fxAnim && (kind === 'bun' || kind === 'coin' || kind === 'star')) { sp.rotation = 0; sp.onRender = () => { sp.rotation += 0.22; }; }
   return proj;
 }
 
 // ---------- 敌人 ----------
 let enemyId = 0;
 // 统一创建敌人实体（含 Boss 字段齐全：burn/slow/burnAcc/baseScale 等，避免 NaN 与缩放累乘）
+// 使用 pixelfx 精灵动画的怪物类型（其余（石头怪 / Boss）仍走 entities.js 的手绘 Graphics）
+const ANIM_ENEMIES = new Set(['slime', 'bat', 'ghost', 'frog', 'wisp', 'jellyfish']);
 function makeEnemyEntity(type, x, y, elite) {
   const t = ENEMY_TYPES[type];
-  const isBoss = type === 'boss';
-  const sprite = makeEnemy(type, isBoss ? false : elite);
+  const isGrand = GRAND_BOSSES.has(type);       // 死神 / 暴走火龙（最终级体型）
+  const isMini = MINI_BOSSES.includes(type);    // 大关卡专属小 Boss
+  const isBossLike = BOSS_TYPES.has(type);
+  // 史莱姆 / 蝙蝠 / 幽灵 / 毒蛙 / 鬼火 / 水母用 pixelfx 精灵动画（loadFX 已加载）；其余类型仍用 entities.js 的 Graphics 手绘
+  const anim = ANIM_ENEMIES.has(type) ? fxTextures[type] : null;
+  const sprite = makeEnemy(type, isBossLike ? false : elite, anim);
   sprite.position.set(x, y);
   entityLayer.addChild(sprite);
-  const hpBar = makeHpBar(isBoss ? 96 : 40, isBoss ? 8 : 6);
-  hpBar.position.set(0, -t.r - (isBoss ? 14 : 8));
-  hpBar.visible = elite || isBoss;
+  const hpBar = makeHpBar(isGrand ? 96 : isMini ? 74 : 40, isGrand ? 8 : isMini ? 7 : 6);
+  hpBar.position.set(0, -t.r - (isBossLike ? 14 : 8));
+  hpBar.visible = elite || isBossLike;
   sprite.addChild(hpBar);
 
   // 敌人成长（IMPL-FIX-04）：hp=(1+0.18w1)*1.14^w1，dmg=1+0.18w1+0.008w1²，speed=min(1.8,1+0.03w1)
@@ -1714,15 +2038,23 @@ function makeEnemyEntity(type, x, y, elite) {
   const speedMul = enemySpeedMul(wave);
   const playerMaxHp = maxHpTotal();
   let hp, spd, dmg, rawDmg, xp, r;
-  if (isBoss) {
-    hp = t.hp * hpMul;
+  if (isGrand) {
+    // 死神在无限模式会反复出现，血量倍率封顶 80×，避免后期变成无法击杀的血包
+    hp = t.hp * (type === 'reaper' ? Math.min(hpMul, BOSS_HP_CAP) : hpMul);
     spd = t.speed * Math.min(1.5, speedMul);
     rawDmg = t.dmg * (1 + Math.max(0, wave - 5) * 0.25);
     dmg = Math.min(rawDmg, playerMaxHp * DMG_SOFT_CAP.boss);
     xp = t.xp;
     r = t.r;
+  } else if (isMini) {
+    hp = t.hp * Math.min(hpMul, MINI_HP_CAP);
+    spd = t.speed * Math.min(1.6, speedMul);
+    rawDmg = t.dmg * dmgMulE;
+    dmg = Math.min(rawDmg, playerMaxHp * DMG_SOFT_CAP.boss);
+    xp = t.xp;
+    r = t.r;
   } else {
-    hp = t.hp * hpMul * (elite ? ELITE.hp : 1);
+    hp = t.hp * Math.min(hpMul, NORMAL_HP_CAP) * (elite ? ELITE.hp : 1);
     spd = t.speed * speedMul * (elite ? ELITE.speed : 1);
     rawDmg = t.dmg * dmgMulE * (elite ? ELITE.dmg : 1);
     dmg = Math.min(rawDmg, playerMaxHp * DMG_SOFT_CAP.normal);
@@ -1732,14 +2064,15 @@ function makeEnemyEntity(type, x, y, elite) {
 
   const e = {
     id: ++enemyId, type, sprite, hpBar, x, y,
-    elite: isBoss ? false : elite, isElite: elite || isBoss,
-    baseScale: isBoss ? 1 : (elite ? ELITE.r : 1),
+    elite: isBossLike ? false : elite, isElite: elite || isBossLike,
+    bossLike: isBossLike, grandBoss: isGrand, miniBoss: isMini,
+    baseScale: isBossLike ? 1 : (elite ? ELITE.r : 1),
     hp, maxHp: hp, speed: spd, dmg, rawDmg, xp, r,
     kb: 0, kbx: 0, kby: 0, flicker: 0,
     burn: 0, slow: 0, burnAcc: 0, burnTick: 0,
     dead: false, barShowT: 0, lastDmg: null,
-    dashCd: 3, dashT: 0,
-    skillCd: rand(1.6, 3.4), leapT: 0, // 小 Boss / Boss 技能冷却与跳跃状态
+    dashCd: 3, dashT: 0, atkCd: rand(1.4, 2.8), frogLeapT: 0,
+    skillCd: rand(1.6, 3.4), leapT: 0, skillPhase: 0, skillTimer: 0, // 小 Boss / Boss 技能冷却、跳跃、死神三段轮换与延迟冲击波
   };
   if (obstacles.length) resolveSolids(e, r * 0.85, P.x, P.y); // 不刷在障碍物里
   enemies.push(e);
@@ -1755,12 +2088,16 @@ function buildWaveStats(w = wave) {
   const capNormal = playerMaxHp * DMG_SOFT_CAP.normal, capBoss = playerMaxHp * DMG_SOFT_CAP.boss;
   const mk = (type, elite) => {
     const t = ENEMY_TYPES[type];
-    const isBoss = type === 'boss';
+    const isBoss = BOSS_TYPES.has(type);
+    const isMini = MINI_BOSSES.includes(type);
     let hp, rawDmg, spd, r, xp;
-    if (isBoss) {
-      hp = t.hp * hpMul; spd = t.speed * Math.min(1.5, speedMul); rawDmg = t.dmg * (1 + Math.max(0, wn - 5) * 0.25); r = t.r; xp = t.xp;
+    if (isBoss && !isMini) {
+      hp = t.hp * (type === 'reaper' ? Math.min(hpMul, BOSS_HP_CAP) : hpMul);
+      spd = t.speed * Math.min(1.5, speedMul); rawDmg = t.dmg * (1 + Math.max(0, wn - 5) * 0.25); r = t.r; xp = t.xp;
+    } else if (isMini) {
+      hp = t.hp * Math.min(hpMul, MINI_HP_CAP); spd = t.speed * Math.min(1.6, speedMul); rawDmg = t.dmg * dmgMulE; r = t.r; xp = t.xp;
     } else {
-      hp = t.hp * hpMul * (elite ? ELITE.hp : 1);
+      hp = t.hp * Math.min(hpMul, NORMAL_HP_CAP) * (elite ? ELITE.hp : 1);
       spd = t.speed * speedMul * (elite ? ELITE.speed : 1);
       rawDmg = t.dmg * dmgMulE * (elite ? ELITE.dmg : 1);
       r = t.r * (elite ? ELITE.r : 1); xp = t.xp * (elite ? ELITE.xp : 1);
@@ -1777,18 +2114,23 @@ function buildWaveStats(w = wave) {
     eliteMul: { hp: ELITE.hp, dmg: ELITE.dmg, speed: ELITE.speed, xp: ELITE.xp },
     dmgCap: { normal: Math.round(capNormal), boss: Math.round(capBoss), playerMaxHp: Math.round(playerMaxHp) },
     slime: mk('slime', false), bat: mk('bat', false), rock: mk('rock', false), boss: mk('boss', false),
+    miniLava: mk('miniLava', false), miniFrost: mk('miniFrost', false), miniShadow: mk('miniShadow', false), reaper: mk('reaper', false),
+    ghost: mk('ghost', false), frog: mk('frog', false), wisp: mk('wisp', false), jellyfish: mk('jellyfish', false),
     elite: { slime: mk('slime', true), bat: mk('bat', true), rock: mk('rock', true) },
   };
 }
 
 function spawnEnemy(forceElite = false) {
-  // 刷怪类型：wave≥3 时 r<0.12 岩石怪、r<0.42 蝙蝠；wave≥4 起有精英概率（min(0.40, 0.10 + 0.025*wave)）
+  // 刷怪类型（按概率分层，只在对应波次解锁新种类；wave1–2 仍只有史莱姆，wave3–4 仍是 岩石/蝙蝠/史莱姆）：
+  //   wave≥3 岩石怪 12% / 蝙蝠 30%；wave≥5 幽灵 14%；wave≥6 毒蛙 12%；wave≥7 鬼火 10%；wave≥9 水母 8%
   const r = Math.random();
   let type = 'slime';
-  if (wave >= 3) {
-    if (r < 0.12) type = 'rock';
-    else if (r < 0.42) type = 'bat';
-  }
+  if (wave >= 3 && r < 0.12) type = 'rock';
+  else if (wave >= 3 && r < 0.42) type = 'bat';
+  else if (wave >= 5 && r < 0.56) type = 'ghost';
+  else if (wave >= 6 && r < 0.68) type = 'frog';
+  else if (wave >= 7 && r < 0.78) type = 'wisp';
+  else if (wave >= 9 && r < 0.86) type = 'jellyfish';
   const elite = forceElite || (wave >= ELITE.minWave && Math.random() < eliteChanceFor(wave));
 
   // 屏幕边缘外生成
@@ -1819,31 +2161,80 @@ function updateEnemies(dt) {
     const e = enemies[i];
     if (e.dead) continue;
 
-    // Boss：每 5 秒冲刺 1 秒（3 倍速）并召唤 6 只蝙蝠；每 3.6 秒扇形喷火（7 枚火球）
-    if (e.type === 'boss') {
+    // 大 Boss：暴走火龙（经典）与死神（有限/无限终极）技能组不同
+    if (e.type === 'boss' || e.type === 'reaper') {
       e.dashCd -= dt;
       if (e.dashT > 0) e.dashT -= dt;
       if (e.dashCd <= 0 && e.dashT <= 0) {
-        e.dashT = 1;
-        e.dashCd = 5;
+        e.dashT = e.type === 'reaper' ? 0.8 : 1;
+        e.dashCd = e.type === 'reaper' ? 5.5 : 5;
         SFX.dash();
-        for (let k = 0; k < 6; k++) {
-          const a = rand(0, Math.PI * 2);
-          const rr = rand(36, 70);
-          makeEnemyEntity('bat',
-            clamp(e.x + Math.cos(a) * rr, 30, WORLD_W - 30),
-            clamp(e.y + Math.sin(a) * rr, 30, WORLD_H - 30), false);
+        if (e.type === 'boss') {
+          for (let k = 0; k < 6; k++) {
+            const a = rand(0, Math.PI * 2);
+            const rr = rand(36, 70);
+            makeEnemyEntity('bat',
+              clamp(e.x + Math.cos(a) * rr, 30, WORLD_W - 30),
+              clamp(e.y + Math.sin(a) * rr, 30, WORLD_H - 30), false);
+          }
+        }
+      }
+      // 死神「死亡三连」：延迟冲击波队列（幽影翻涌的分段爆发）
+      if (e.type === 'reaper' && e.skillTimer > 0) {
+        e.skillTimer -= dt;
+        if (e.skillTimer <= 0 && e.skillPhase === 3) {
+          spawnShockwave(e.x, e.y, 200, 0x9b6bff, 0.5);
+          playFx('boom', e.x, e.y, { scale: 1.2, tint: 0x6b3fa0 });
+          if (P.invuln <= 0 && dist2(e.x, e.y, P.x, P.y) < 200 * 200) hurtPlayer(e.dmg * 0.8);
         }
       }
       e.skillCd -= dt;
       if (e.skillCd <= 0) {
-        e.skillCd = 3.6;
         const aim = Math.atan2(P.y - e.y, P.x - e.x);
-        for (let k = 0; k < 7; k++) {
-          spawnEnemyShot('fireball', e.x, e.y, aim + (k - 3) * 0.19, 235, e.dmg * 0.55, 11);
+        if (e.type === 'reaper') {
+          // 终极 Boss 死神：三段完全不同的技能轮换（不再只会发子弹）
+          e.skillPhase = (e.skillPhase || 0) % 3 + 1;
+          if (e.skillPhase === 1) {
+            // ①亡者镰刀：260 半径巨型冲击波 + 8 向暗影弹 + 近身重伤
+            e.skillCd = 4.0;
+            spawnShockwave(e.x, e.y, 260, 0xb79bff, 0.65);
+            playFx('boom', e.x, e.y, { scale: 1.6, tint: 0x9b6bff });
+            showBanner('☠ 亡者镰刀！');
+            if (P.invuln <= 0 && dist2(e.x, e.y, P.x, P.y) < 260 * 260) hurtPlayer(e.dmg * 1.2);
+            for (let k = 0; k < 8; k++) spawnEnemyShot('darkOrb', e.x, e.y, aim + (k / 8) * Math.PI * 2, 250, e.dmg * 0.55, 10);
+            SFX.shoot();
+          } else if (e.skillPhase === 2) {
+            // ②亡灵召唤：6 只精英蝙蝠 + 自身吸血回复 10%
+            e.skillCd = 4.4;
+            showBanner('☠ 亡灵召唤！');
+            playFx('star', e.x, e.y, { scale: 1.8, tint: 0x9b6bff });
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2;
+              makeEnemyEntity('bat',
+                clamp(e.x + Math.cos(a) * 60, 30, WORLD_W - 30),
+                clamp(e.y + Math.sin(a) * 60, 30, WORLD_H - 30), true);
+            }
+            e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.1);
+            e.hpBar.update(e.hp / e.maxHp);
+            SFX.levelup();
+          } else {
+            // ③幽影翻涌：连环冲击波（立刻一圈 + 延迟一圈，玩家需连续走位）
+            e.skillCd = 4.2;
+            showBanner('☠ 幽影翻涌！');
+            spawnShockwave(e.x, e.y, 130, 0x7a4fd0, 0.45);
+            e.skillTimer = 0.85; // 延迟触发第二段（见上方 skillTimer 处理）
+            playFx('pow', e.x, e.y, { scale: 1.1, tint: 0x9b6bff });
+            if (P.invuln <= 0 && dist2(e.x, e.y, P.x, P.y) < 130 * 130) hurtPlayer(e.dmg * 0.7);
+            SFX.dash();
+          }
+        } else {
+          e.skillCd = 3.6;
+          for (let k = 0; k < 7; k++) {
+            spawnEnemyShot('fireball', e.x, e.y, aim + (k - 3) * 0.19, 235, e.dmg * 0.55, 11);
+          }
+          playFx('pow', e.x, e.y, { scale: 0.7, tint: 0xff7a3d });
+          SFX.shoot();
         }
-        playFx('pow', e.x, e.y, { scale: 0.7, tint: 0xff7a3d });
-        SFX.shoot();
       }
     }
 
@@ -1851,7 +2242,7 @@ function updateEnemies(dt) {
     //  史莱姆 → 蓄力跳砸（2.9 倍速扑向玩家，落地 92 半径冲击波）
     //  蝙蝠   → 暗影齐射（5 枚扇形暗影弹）
     //  石头怪 → 落石投掷（3 枚重型岩石弹）
-    if (e.elite && e.type !== 'boss') {
+    if ((e.elite || e.miniBoss) && !e.grandBoss) {
       if (e.leapT > 0) {
         e.leapT -= dt;
         if (e.leapT <= 0) {
@@ -1876,7 +2267,79 @@ function updateEnemies(dt) {
             e.skillCd = 4.2;
             for (let k = 0; k < 3; k++) spawnEnemyShot('rock', e.x, e.y, aim + (k - 1) * 0.26, 190, e.dmg * 1.05, 10);
             playFx('pow', e.x, e.y, { scale: 0.5, tint: 0xffd8a0 });
+          } else if (e.type === 'miniLava') {
+            // 熔岩甲虫「熔岩爆裂」：双层岩浆冲击圈（内圈重击 + 外圈灼烧）+ 4 连火球
+            e.skillCd = 4.0;
+            showBanner('🔥 熔岩爆裂！');
+            spawnShockwave(e.x, e.y, 82, 0xff7a3d, 0.42);
+            spawnShockwave(e.x, e.y, 128, 0xff5722, 0.6);
+            for (let k = 0; k < 4; k++) spawnEnemyShot('fireball', e.x, e.y, aim + (k - 1.5) * 0.26, 215, e.dmg * 0.8, 11);
+            const dL = dist2(e.x, e.y, P.x, P.y);
+            if (P.invuln <= 0 && dL < 128 * 128) {
+              hurtPlayer(e.dmg * (dL < 82 * 82 ? 0.9 : 0.5));
+              P.burnT = Math.max(P.burnT || 0, 2); // 岩浆灼烧：持续掉血
+            }
+            playFx('boom', e.x, e.y, { scale: 1.0, tint: 0xff7a3d });
+          } else if (e.type === 'miniFrost') {
+            // 霜骨巫妖「绝对零度」：8 向冰锥环射 + 150 冰霜新星 + 冻结玩家减速 1.6s
+            e.skillCd = 4.2;
+            showBanner('❄ 绝对零度！');
+            for (let k = 0; k < 8; k++) spawnEnemyShot('ice', e.x, e.y, (k / 8) * Math.PI * 2, 205, e.dmg * 0.7, 11);
+            spawnShockwave(e.x, e.y, 150, 0x9fe8ff, 0.55);
+            if (P.invuln <= 0 && dist2(e.x, e.y, P.x, P.y) < 150 * 150) {
+              hurtPlayer(e.dmg * 0.75);
+              P.freezeT = Math.max(P.freezeT, 1.6);
+            }
+            playFx('boom', e.x, e.y, { scale: 0.9, tint: 0x9fe8ff });
+          } else if (e.type === 'miniShadow') {
+            // 暗影蜂后「蜂群降临」：召唤 4 只蝙蝠 + 6 向暗影齐射
+            e.skillCd = 3.6;
+            showBanner('🌑 蜂群降临！');
+            for (let k = 0; k < 4; k++) {
+              const a = (k / 4) * Math.PI * 2;
+              makeEnemyEntity('bat',
+                clamp(e.x + Math.cos(a) * 44, 30, WORLD_W - 30),
+                clamp(e.y + Math.sin(a) * 44, 30, WORLD_H - 30), false);
+            }
+            for (let k = 0; k < 6; k++) spawnEnemyShot('darkOrb', e.x, e.y, aim + (k - 2.5) * 0.32, 245, e.dmg * 0.55, 9);
+            playFx('pow', e.x, e.y, { scale: 0.7, tint: 0x9b6bff });
           }
+        }
+      }
+    }
+
+    // 普通怪差异化攻击（幽灵=远程暗弹 / 毒蛙=蓄力跳扑 / 鬼火=高速速射 / 水母=环形弹幕）；精英同样发动
+    if (!e.bossLike) {
+      e.atkCd -= dt;
+      const pdx = P.x - e.x, pdy = P.y - e.y;
+      const distP = Math.sqrt(pdx * pdx + pdy * pdy);
+      if (e.type === 'frog') {
+        if (e.frogLeapT > 0) {
+          e.frogLeapT -= dt;
+          if (e.frogLeapT <= 0) playFx('poof', e.x, e.y, { scale: 0.3 });
+        } else if (e.atkCd <= 0 && distP < 380) {
+          e.frogLeapT = 0.42; e.atkCd = rand(2.6, 3.6);
+          playFx('pow', e.x, e.y, { scale: 0.35, tint: 0x7fd636 });
+          SFX.dash();
+        }
+      } else if (e.type === 'ghost') {
+        if (e.atkCd <= 0 && distP < 460) {
+          e.atkCd = 3.4;
+          const aim = Math.atan2(P.y - e.y, P.x - e.x);
+          spawnEnemyShot('darkOrb', e.x, e.y, aim, 150, e.dmg * 0.7, 9);
+          playFx('pow', e.x, e.y, { scale: 0.4, tint: 0xb9c6ff });
+        }
+      } else if (e.type === 'wisp') {
+        if (e.atkCd <= 0 && distP < 360) {
+          e.atkCd = 2.8;
+          const aim = Math.atan2(P.y - e.y, P.x - e.x);
+          spawnEnemyShot('ice', e.x, e.y, aim, 215, e.dmg * 0.6, 8);
+        }
+      } else if (e.type === 'jellyfish') {
+        if (e.atkCd <= 0 && distP < 320) {
+          e.atkCd = 4.4;
+          for (let k = 0; k < 6; k++) spawnEnemyShot('darkOrb', e.x, e.y, (k / 6) * Math.PI * 2 + elapsed * 0.5, 150, e.dmg * 0.55, 9);
+          playFx('pow', e.x, e.y, { scale: 0.55, tint: 0xf25cc1 });
         }
       }
     }
@@ -1892,8 +2355,8 @@ function updateEnemies(dt) {
     }
     const slowMul = e.slow > 0 ? 0.55 : 1;
     if (e.slow > 0) e.slow -= dt;
-    const dashMul = e.type === 'boss' && e.dashT > 0 ? 3 : 1;
-    const leapMul = e.leapT > 0 ? 2.9 : 1;
+    const dashMul = e.grandBoss && e.dashT > 0 ? (e.type === 'reaper' ? 2.4 : 3) : 1;
+    const leapMul = (e.leapT > 0 || e.frogLeapT > 0) ? 2.9 : 1;
     e.x = clamp(e.x + dx * e.speed * slowMul * dashMul * leapMul * dt, 20, WORLD_W - 20);
     e.y = clamp(e.y + dy * e.speed * slowMul * dashMul * leapMul * dt, 20, WORLD_H - 20);
     if (obstacles.length) resolveSolids(e, e.r * 0.85, P.x, P.y); // 障碍物挡路（沿切线绕过）
@@ -1922,6 +2385,12 @@ function updateEnemies(dt) {
     if (e.type === 'slime') e.sprite.body.y = -Math.abs(Math.sin(elapsed * 8 + e.id)) * 4;
     else if (e.type === 'bat') e.sprite.body.y = Math.sin(elapsed * 14 + e.id) * 5 - 6;
     else if (e.type === 'boss') e.sprite.body.y = Math.sin(elapsed * 5) * 3;
+    else if (e.type === 'reaper') e.sprite.body.y = Math.sin(elapsed * 3.4) * 6 - 3;
+    else if (e.type === 'miniFrost' || e.type === 'miniShadow') e.sprite.body.y = Math.sin(elapsed * 6 + e.id) * 4 - 2;
+    else if (e.type === 'ghost') e.sprite.body.y = Math.sin(elapsed * 3.2 + e.id) * 4 - 3;
+    else if (e.type === 'wisp') e.sprite.body.y = Math.sin(elapsed * 7 + e.id) * 5;
+    else if (e.type === 'frog') e.sprite.body.y = -Math.abs(Math.sin(elapsed * 9 + e.id)) * 6;
+    else if (e.type === 'jellyfish') e.sprite.body.y = Math.sin(elapsed * 2.6 + e.id) * 4 - 2;
 
     if (e.flicker > 0) {
       e.flicker -= dt;
@@ -1959,7 +2428,7 @@ function damageEnemy(e, dmg, hx, hy, def = null) {
   if (!e.isElite) { e.barShowT = 2; e.hpBar.visible = true; }
   e.hpBar.update(e.hp / e.maxHp);
   // 击退
-  if (e.type !== 'boss') {
+  if (!e.bossLike) {
     const ang = Math.atan2(e.y - hy, e.x - hx);
     e.kb = 0.12; e.kbx = Math.cos(ang) * 130; e.kby = Math.sin(ang) * 130;
   }
@@ -1970,7 +2439,7 @@ function damageEnemy(e, dmg, hx, hy, def = null) {
   }
   if (def?.slow) e.slow = Math.max(e.slow || 0, 2.0);
   // 闪电链：弹射到附近另一个敌人
-  if (def?.chain && !e._chained) {
+  if ((def?.chain || def?.tier === 4) && !e._chained) {
     let near = null, nd = 130 * 130;
     for (const o of enemies) {
       if (o === e || o.dead) continue;
@@ -1986,8 +2455,10 @@ function damageEnemy(e, dmg, hx, hy, def = null) {
   }
   // 伤害数字：同一目标 80ms 内合并累加
   addDamageNumber(e, Math.round(dmg), crit, e.x, e.y - e.r - 10);
-  if (crit) playFx('pow', e.x, e.y, { scale: 0.6, tint: 0xff5c3d });
-  else if (Math.random() < 0.35) playFx('pow', e.x, e.y, { scale: 0.42 });
+  // 打击反馈：hit-spark / crit-hit 朝右绘制、pivot=命中点 → 按「命中来向」旋转（无来向时默认朝右）
+  const hitRot = (hx != null && hy != null) ? Math.atan2(e.y - hy, e.x - hx) : 0;
+  if (crit) playFx('critHit', e.x, e.y, { scale: 0.7, rot: hitRot });
+  else if (Math.random() < 0.5) playFx('hitSpark', e.x, e.y, { scale: 0.55, rot: hitRot });
   SFX.hit();
   if (e.hp <= 0) killEnemy(e);
 }
@@ -1997,12 +2468,24 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   kills++;
-  if (e.type === 'boss' || e.elite) {
+  // 薄荷学妹「清风步法」：击杀时 12% 概率回复 2 点生命
+  if (selectedChar.perk === 'breeze' && Math.random() < 0.12 && P.hp > 0 && P.hp < maxHpTotal()) {
+    P.hp = Math.min(maxHpTotal(), P.hp + 2);
+  }
+  // 吸血獠牙：每层击杀回复 3% 最大生命
+  if (P.mods.lifesteal > 0) {
+    const hv = maxHpTotal() * 0.03 * P.mods.lifesteal;
+    if (hv > 0 && P.hp < maxHpTotal()) {
+      P.hp = Math.min(maxHpTotal(), P.hp + hv);
+      spawnDmgText('+' + hv.toFixed(0), P.x, P.y - 40, 0xff6b9d);
+    }
+  }
+  if (e.bossLike || e.elite) {
     playFx('boom', e.x, e.y);
     SFX.explode();
     if (!reduceMotion) shake = Math.max(shake, 14);
   } else {
-    playFx('pow', e.x, e.y, { scale: 0.55 });
+    playFx('poof', e.x, e.y, { scale: 0.55 });
   }
   if (e.sprite.parent) e.sprite.parent.removeChild(e.sprite);
   if (!e.sprite.destroyed) e.sprite.destroy({ children: true });
@@ -2016,11 +2499,17 @@ function killEnemy(e) {
     spawnOrb(e.x + rand(-14, 14), e.y + rand(-14, 14), per);
   }
   // 偶掉爱心
-  if (Math.random() < (e.type === 'boss' ? 1 : 0.02)) spawnPickup('heart', e.x, e.y);
-  if (e.type === 'boss') {
+  if (Math.random() < (e.bossLike ? 1 : 0.02)) spawnPickup('heart', e.x, e.y);
+  if (e.bossLike) {
     bossAlive = false;
-    // 击杀 Boss 直接结束本波
+    // 击杀任意波次 Boss 直接结束本波
     waveTimer = waveDuration;
+    // 有限模式第 20 波击败死神 = 通关，不再进商店
+    if (gameMode === 'limited' && e.type === 'reaper' && wave >= LIMITED_WAVES) {
+      runComplete = true;
+      state = 'victory'; // 立刻冻结战斗，避免出现「已通关还被打死」
+      setTimeout(showVictoryPanel, 500);
+    }
   }
 }
 
@@ -2045,13 +2534,20 @@ function updateProjectiles(dt) {
         const diff = ((desired - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         cur += clamp(diff, -p.homing * dt, p.homing * dt);
         p.vx = Math.cos(cur) * p.speed; p.vy = Math.sin(cur) * p.speed;
-        p.sp.rotation = cur + Math.PI / 2;
+        // pixelfx 弹体朝右绘制，直接用航向角；手绘弹（竖直绘制）才补 π/2
+        p.sp.rotation = p.sp._fxAnim ? cur : cur + Math.PI / 2;
       }
     }
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.travel = (p.travel || 0) + p.speed * dt;
     p.life -= dt;
     p.sp.position.set(p.x, p.y);
+    if (p.aura && !p.aura.destroyed) {
+      p.aura.position.set(p.x, p.y);
+      p.aura.rotation += dt * 3.2;
+      const s = 1 + 0.1 * Math.sin(elapsed * 12);
+      p.aura.scale.set(s);
+    }
     // 射程限制：飞满最大距离即消失（武器不再全屏打击）
     let dead = p.life <= 0 || p.travel > (p.range || 480) || p.x < 0 || p.y < 0 || p.x > WORLD_W || p.y > WORLD_H;
     let bounced = false;
@@ -2071,6 +2567,10 @@ function updateProjectiles(dt) {
         const rr = e.r + 8;
         if (dist2(p.x, p.y, e.x, e.y) > rr * rr) continue;
         damageEnemy(e, p.dmg, p.x, p.y, p.def || { burn: p.burn, slow: p.slow, chain: p.chain });
+        if (p.legendary) {
+          playFx('pow', p.x, p.y, { scale: 0.55, tint: 0xffd54a });
+          if (!reduceMotion) shake = Math.max(shake, 2.4);
+        }
         p.hit.add(e.id);
         if (--p.pierce <= 0) {
           if (p.bounce > 0 && bounceProjectile(p)) { bounced = true; break; }
@@ -2097,6 +2597,10 @@ function updateProjectiles(dt) {
     if (dead) {
       if (p.sp.parent) p.sp.parent.removeChild(p.sp);
       if (!p.sp.destroyed) p.sp.destroy();
+      if (p.aura) {
+        if (p.aura.parent) p.aura.parent.removeChild(p.aura);
+        if (!p.aura.destroyed) p.aura.destroy();
+      }
       projectiles.splice(i, 1);
     }
   }
@@ -2113,6 +2617,7 @@ function bounceProjectile(p) {
   if (!best) return false;
   const ang = Math.atan2(best.y - p.y, best.x - p.x);
   p.vx = Math.cos(ang) * p.speed; p.vy = Math.sin(ang) * p.speed;
+  if (p.sp && p.sp._fxAnim) p.sp.rotation = ang; // 弹射后重新对准新航向（动画弹体朝右绘制）
   p.bounce--;
   p.pierce = Math.max(1, (p.basePierce || 1) + (P.mods.pierceBonus || 0));
   p.life = Math.max(p.life, 1.2);
@@ -2492,7 +2997,7 @@ function destroyStructure(st, dropGifts = true) {
       const ang = Math.atan2(e.y - cy, e.x - cx);
       damageEnemy(e, boomDmg, cx, cy);
       // 击退在 damageEnemy 之后覆写（damageEnemy 默认只给 130 的小击退）；Boss 不吃击退
-      if (!e.dead && e.type !== 'boss') { e.kb = 0.30; e.kbx = Math.cos(ang) * 420; e.kby = Math.sin(ang) * 420; }
+      if (!e.dead && !e.bossLike) { e.kb = 0.30; e.kbx = Math.cos(ang) * 420; e.kby = Math.sin(ang) * 420; }
     }
   } else {
     playFx('pow', cx, cy, { scale: st.type === 'house' ? 1.1 : 0.85 });
@@ -2514,17 +3019,33 @@ function destroyStructure(st, dropGifts = true) {
 
 // ---------- 波次 ----------
 function updateWaves(dt) {
+  if (runComplete) return;
   if (state === 'playing' && waveTimer >= waveDuration) {
     // 每波结束先进商店，玩家确认后开始下一波
     openShop();
   }
 }
+// ---------- 大关卡 Boss 排程 ----------
+// 每 20 波：死神（有限模式的最终战 / 无限模式的周期大 Boss）
+// 其余 5 的倍数波：熔岩甲虫 → 霜骨巫妖 → 暗影蜂后 循环，三种外观与技能完全不同
+function bossTypeForWave(w) {
+  const n = Math.max(1, Math.round(w));
+  if (n % 20 === 0) return 'reaper';
+  if (n % 5 === 0) return MINI_BOSSES[(Math.floor((n % 20 || 20) / 5) - 1) % MINI_BOSSES.length];
+  return null;
+}
+const BOSS_LABEL = {
+  reaper: '☠ 死神', miniLava: '🔥 熔岩甲虫', miniFrost: '❄ 霜骨巫妖', miniShadow: '🌑 暗影蜂后', boss: '🐲 暴走火龙',
+};
+
 // 商店确认后进入下一波
 function nextWave() {
+  if (runComplete) return;
   wave++;
   if (wave > bestWave) { bestWave = wave; saveBest(); }
-  // 每 5 波一个 Boss，Boss 波时长 36 秒
-  waveDuration = wave % 5 === 0 ? 36 : 26;
+  const bossType = bossTypeForWave(wave);
+  // 大关卡 Boss 波 36 秒，普通波 26 秒
+  waveDuration = bossType ? 36 : 26;
   waveTimer = 0;
   // 每波切换地图主题（配色/装饰/障碍物全变），重刷障碍物与建筑
   applyTheme(THEME_KEYS[(themeOffset + wave - 1) % THEME_KEYS.length]);
@@ -2533,24 +3054,29 @@ function nextWave() {
   spawnStructures();
   const th = THEMES[currentTheme];
   SFX.wave();
-  if (wave % 5 === 0 && !bossAlive) {
-    spawnBoss();
-    showBanner(`⚠ 第 ${wave} 波 · 暴走火龙来了！${th.emoji}${th.name}`);
+  if (bossType && !bossAlive) {
+    spawnWaveBoss(bossType);
+    showBanner(`⚠ 第 ${wave} 波 · ${BOSS_LABEL[bossType]}来了！${th.emoji}${th.name}`);
   } else {
     showBanner(`第 ${wave} 波 · ${th.emoji}${th.name}`);
   }
   // 回血规则：波间不再自动回血（只通过升级卡/角色技能/道具/商店回血）
 }
-function spawnBoss() {
+
+function spawnWaveBoss(type) {
+  const t = type && ENEMY_TYPES[type] ? type : 'boss';
   bossAlive = true;
   const ang = rand(0, Math.PI * 2);
   const R = Math.max(app.screen.width, app.screen.height) * 0.6;
   const x = clamp(P.x + Math.cos(ang) * R, 50, WORLD_W - 50);
   const y = clamp(P.y + Math.sin(ang) * R, 50, WORLD_H - 50);
-  const e = makeEnemyEntity('boss', x, y, false);
+  const e = makeEnemyEntity(t, x, y, false);
   e.hpBar.visible = true;
   return e;
 }
+
+// 兼容旧调试/测试接口：直接刷经典暴走火龙
+function spawnBoss() { return spawnWaveBoss('boss'); }
 
 // ---------- 玩家受击 ----------
 let hurtFlashTimer = null;
@@ -2564,10 +3090,20 @@ function flashHurt() {
 }
 function hurtPlayer(dmg) {
   if (P.god || perkState.sleepActive > 0) return;
-  // 护甲：百分比减伤 armor / (armor + 40)；奶霸被动「龙威」再额外减伤 25%
+  // 护甲：百分比减伤 armor / (armor + 40)；奶霸「龙威」-25%、奶凤「圣辉」-20%、郊游「好心情」-12%
   const armor = armorTotal();
   let real = Math.max(1, dmg * (1 - armor / (armor + 40)));
   if (selectedChar.perk === 'titan') real = Math.max(1, real * 0.75);
+  if (selectedChar.perk === 'phoenix') real = Math.max(1, real * 0.8);
+  if (selectedChar.perk === 'picnic') real = Math.max(1, real * 0.88);
+  if (selectedChar.perk === 'oath') real = Math.max(1, real * 0.85);
+  // 薄荷学妹「清风步法」：25% 概率完全闪避本次伤害
+  if (selectedChar.perk === 'breeze' && Math.random() < 0.25) {
+    P.invuln = Math.max(P.invuln, 0.35);
+    SFX.select();
+    spawnDmgText('闪避', P.x, P.y - 46, 0x8dffc4, false, { noJitter: true, vy: -18 });
+    return;
+  }
   P.hp -= real;
   P.invuln = 0.7;
   P.hitSquash = 0.18; // 受击缩放挤压
@@ -2576,19 +3112,19 @@ function hurtPlayer(dmg) {
   playFx('pow', P.x, P.y, { scale: 0.5, tint: 0xff4d4d });
   flashHurt();
   spawnDmgText('-' + Math.round(real), P.x, P.y - 46, 0xff4d4d, false, { noJitter: true, vy: -18 });
+  // 荆棘反甲：受击反弹 35%×层数 给 140px 内敌人
+  if (P.mods.reflect > 0) {
+    playFx('star', P.x, P.y, { scale: 1.2, tint: 0xffb02e });
+    for (const e of enemies) {
+      if (e.dead || dist2(P.x, P.y, e.x, e.y) > 140 * 140) continue;
+      damageEnemy(e, real * 0.35 * P.mods.reflect, P.x, P.y, { reflect: true });
+    }
+  }
   // HP 条抖动
   if (dom.hpWrap) {
     dom.hpWrap.classList.remove('shake');
     void dom.hpWrap.offsetWidth;
     dom.hpWrap.classList.add('shake');
-  }
-  // 傲娇气场：受击反弹一圈怒气，震伤 100 半径内敌人
-  if (selectedChar.perk === 'tsundere') {
-    playFx('pow', P.x, P.y, { scale: 1.2, tint: 0xc8b6ff });
-    for (const e of enemies) {
-      if (e.dead) continue;
-      if (dist2(P.x, P.y, e.x, e.y) < 100 * 100) damageEnemy(e, 28 * dmgMul(), P.x, P.y);
-    }
   }
   if (P.hp <= 0) gameOver();
 }
@@ -2598,8 +3134,10 @@ const UPGRADE_POOL = [
   { icon: '🦶', title: '风火轮·吸星大法', desc: '移动速度 +12%，拾取范围 +25%', apply: () => { P.speed += 25; P.pickup += 0.25; } },
   { icon: '🛡️', title: '龙鳞护甲', desc: '护甲 +3（按 armor/(armor+40) 百分比减伤）', apply: () => { P.armor += 3; } },
   { icon: '💚', title: '龙之恢复', desc: '立即回复 30% 最大生命（一次性，不提供持续回血）', apply: () => { const m = maxHpTotal(); P.hp = Math.min(m, P.hp + m * 0.3); SFX.heal(); } },
-  { icon: '🎯', title: '致命一击', desc: '暴击率 +12%，暴击伤害 ×2.3', apply: () => { perkState.crit += 0.12; } },
+  // 致命一击（P0-2）：×2.3 暴伤对所有暴击恒定、非本卡提供，文案不再误导；最多选 3 次，见 CRIT_PICK_CAP
+  { icon: '🎯', title: '致命一击', key: 'crit', desc: '暴击率 +12%', apply: () => { perkState.crit += 0.12; perkState.critPicks = (perkState.critPicks || 0) + 1; } },
 ];
+const CRIT_PICK_CAP = 3;
 
 function showLevelUp() {
   if (pendingLevelUps <= 0) return;
@@ -2620,7 +3158,8 @@ function showLevelUp() {
       apply: () => { w.level++; },
     });
   }
-  const utilCards = UPGRADE_POOL.map(u => ({ ...u }));
+  // 致命一击达上限后不再进入卡池（P0-2）
+  const utilCards = UPGRADE_POOL.filter(u => !(u.key === 'crit' && (perkState.critPicks || 0) >= CRIT_PICK_CAP)).map(u => ({ ...u }));
   shuffle(weaponCards);
   shuffle(utilCards);
   // 保底 1 张武器强化卡，其余从属性卡补齐
@@ -2706,10 +3245,21 @@ const SHOP_STOCK = [
   { kind: 'mod', stat: 'pierceBonus', cap: 3, step: 1, id: 'pierce', icon: '⭐', name: '贯通强化',
     desc: '所有子弹额外穿透 +1 个敌人（最多 +3）', basePrice: 24, maxBuy: 1,
     apply: () => { P.mods.pierceBonus = Math.min(MOD_CAP.pierceBonus, P.mods.pierceBonus + 1); } },
+  { kind: 'mod', stat: 'reflect', cap: 3, step: 1, id: 'reflect', icon: '🛡️', name: '荆棘反甲',
+    desc: '受击时反弹 35% 伤害给 140px 内敌人（每层 +35%，最多 +3 层）', basePrice: 28, maxBuy: 1,
+    apply: () => { P.mods.reflect = Math.min(MOD_CAP.reflect, P.mods.reflect + 1); } },
+  { kind: 'mod', stat: 'maxHpBonus', cap: 3, step: 1, id: 'maxHpUp', icon: '💗', name: '不灭龙躯',
+    desc: '最大生命上限 +12%（每层 +12%，最多 +3 层，并立即回满）', basePrice: 30, maxBuy: 1,
+    apply: () => { P.mods.maxHpBonus = Math.min(MOD_CAP.maxHpBonus, P.mods.maxHpBonus + 1); P.hp = maxHpTotal(); } },
+  { kind: 'mod', stat: 'lifesteal', cap: 3, step: 1, id: 'lifesteal', icon: '🩸', name: '吸血獠牙',
+    desc: '击杀敌人回复 3% 最大生命（每层 +3%，最多 +3 层）', basePrice: 32, maxBuy: 1,
+    apply: () => { P.mods.lifesteal = Math.min(MOD_CAP.lifesteal, P.mods.lifesteal + 1); } },
 ];
 let shopItems = [];
 let shopRefreshCost = 6;
 let shopRefreshCount = 0;
+// 所有补给（强化补给 + 特殊技能）每局只卖一次：已买过的 id 不再进入刷新池，且同一次商店（含刷新）最多买一张
+let boughtMods = new Set();
 
 // 强化补给价格：basePrice × 波次系数 × 主角等级系数
 const priceOfSupply = (base) => Math.round(base * wavePriceMul(wave) * levelPriceMul(P.level));
@@ -2872,7 +3422,12 @@ function rollShopItems() {
   }
 
   // ③ 强化补给补足 6 格（回血药膏在随机池中，保留出现机会）
-  const stats = SHOP_STOCK.map(s => ({ ...s }));
+  // 限购按“商店”计：本店买过的补给（含刷新）不再出现；下一商店重置可再买。已达上限的 mod 不再出现。
+  const stats = SHOP_STOCK.filter(s => {
+    if (boughtMods.has(s.id)) return false;
+    if (s.kind === 'mod' && s.stat && (P.mods[s.stat] || 0) >= s.cap) return false;
+    return true;
+  }).map(s => ({ ...s }));
   shuffle(stats);
   for (const s of stats) {
     if (items.length >= 6) break;
@@ -2891,6 +3446,7 @@ function openShop() {
   state = 'shop';
   SFX.levelup();
   shopRefreshCount = 0;
+  boughtMods = new Set(); // 限购按“商店”计：每个新商店重置，本店买过（含刷新）的补给不再出现
   // 刷新费 = round((5 + 2*wave) * 等级系数)，同一商店每刷一次 +50%
   shopRefreshCost = shopRefreshBaseCost(wave);
   rollShopItems();
@@ -2969,13 +3525,24 @@ function renderShop() {
     } else {
       label = `💎 ${it.price}`;
     }
+    // 图标方块：武器卡用类别色描边 + 淡色底，补给卡保持中性灰
+    const iconStyle = catInfo
+      ? ` style="--kcb:${hexA(catInfo.color, 0.55)};background:linear-gradient(180deg, ${hexA(catInfo.color, 0.16)}, rgba(0,0,0,.24))"`
+      : '';
+    // 卡片结构：顶栏（序号 + 类型标签 + 级别角标）/ 主行（图标方块 + 名称 + 等级与类别胶囊）/ 描述区 / 购买按钮
     card.innerHTML = `
-      <div class="key-hint">${idx + 1}</div>
-      ${tierBadge}
-      ${tag}
-      <div class="si-icon">${it.icon}</div>
-      <div class="si-name">${stars}${it.name}</div>
-      ${midLine}
+      <div class="si-top">
+        <span class="key-hint">${idx + 1}</span>
+        ${tag}
+        ${tierBadge}
+      </div>
+      <div class="si-main">
+        <div class="si-icon"${iconStyle}>${it.icon}</div>
+        <div class="si-head">
+          <div class="si-name">${stars}${it.name}</div>
+          ${midLine}
+        </div>
+      </div>
       ${descBlock}
       <div class="si-buy ${canBuy ? '' : 'disabled'}">${label}</div>`;
     if (canBuy) card.addEventListener('click', () => buyShopItem(idx));
@@ -3003,8 +3570,7 @@ function renderShopInfo() {
       return `<div class="wchip" style="--c:${c.color};--tc:${T.color}" title="${d.name} · ${T.name} Lv.${w.level}｜同类${activeCatBonusText(d.cat)}">
         <span class="wicon">${d.icon}</span>
         <div class="wtxt"><b>${d.name}</b><i>Lv.${w.level}<span class="wtier">${tierStars(weaponTier(d))}</span></i></div>
-        <em class="wcat">${c.icon} ${c.name.replace('系', '')}</em>
-        <button class="sell-btn" data-key="${k}" title="${lastOne ? '至少保留 1 把武器' : `出售返还 ${refund} 💎`}">×</button>
+        <button class="sell-btn" data-key="${k}" title="${lastOne ? '至少保留 1 把武器' : `出售返还 ${refund} 💎（${c.name}）`}">×</button>
       </div>`;
     });
     for (let i = keys.length; i < MAX_WEAPONS; i++) {
@@ -3028,9 +3594,12 @@ function renderShopInfo() {
       ['减伤', `${Math.round((armorTotal() / (armorTotal() + 40)) * 100)}%`],
       ['拾取', `×${pickupMul.toFixed(2)}`],
       ['暴击', `${Math.round(critChance() * 100)}%`],
-      ['多重', `+${P.mods.extraShots || 0} 发`],
-      ['弹射', `${P.mods.bounce || 0} 次`],
+      ['多重', `+${P.mods.extraShots || 0}`],
+      ['弹射', `${P.mods.bounce || 0}`],
       ['贯通', `+${P.mods.pierceBonus || 0}`],
+      ['反弹', `${Math.round((P.mods.reflect || 0) * 35)}%`],
+      ['吸血', `${(P.mods.lifesteal || 0) * 3}%`],
+      ['生命上限', `+${(P.mods.maxHpBonus || 0) * 12}%`],
     ];
     statsEl.innerHTML = stats.map(([k, v]) => `<div class="sstat"><span>${k}</span><b>${v}</b></div>`).join('');
   }
@@ -3082,6 +3651,7 @@ function buyShopItem(idx) {
     coins -= it.price;
     it.apply();
     it.bought = (it.bought || 0) + 1;
+    if (it.kind === 'mod' || it.kind === 'stat') boughtMods.add(it.id);
     if (it.maxBuy && it.bought >= it.maxBuy) it.sold = true;
     SFX.pickup();
   }
@@ -3154,6 +3724,7 @@ function resumeGame() {
 function quitToMenu() {
   dom.pause.style.display = 'none';
   dom.gameover.style.display = 'none';
+  if (dom.victory) dom.victory.style.display = 'none';
   dom.revive.style.display = 'none';
   dom.hud.style.display = 'none';
   dom.shop.style.display = 'none';
@@ -3205,6 +3776,29 @@ function showGameOverPanel(reason = '') {
   dom.gameover.style.display = 'flex';
 }
 
+// 有限模式通关面板：第 20 波击败死神后展示
+function showVictoryPanel() {
+  if (dom.victory && dom.victory.style.display === 'flex') return;
+  state = 'victory';
+  SFX.wave();
+  stopBGM();
+  if (playerSprite) playerSprite.visible = true;
+  dom.hud.style.display = 'none';
+  dom.revive.style.display = 'none';
+  dom.gameover.style.display = 'none';
+  dom.shop.style.display = 'none';
+  $('#vic-title').textContent = `🏆 ${heroName} 击败死神，通关！`;
+  const vicImg = dom.victory?.querySelector('.dino-img');
+  if (vicImg) vicImg.src = `./assets/characters/${selectedChar.id}.png`;
+  $('#vic-stats').innerHTML = `
+    <div><span>通关波数</span><b>${LIMITED_WAVES}</b></div>
+    <div><span>击杀数</span><b>${kills}</b></div>
+    <div><span>等级</span><b>${P.level}</b></div>
+    <div><span>用时</span><b>${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')}</b></div>
+    <div style="grid-column:1/-1"><span>模式</span><b>有限 · ${LIMITED_WAVES} 波</b></div>`;
+  if (dom.victory) dom.victory.style.display = 'flex';
+}
+
 // ---------- 诗句挑战 ----------
 function openReviveChallenge() {
   state = 'revive';
@@ -3218,12 +3812,11 @@ function openReviveChallenge() {
   SFX.levelup();
 }
 
+// 只负责出题与记录标题（P0-4）：倒计时/容错/resolved 的重置只在 openReviveChallenge 首次开启时进行。
+// 「换一首」调用本函数换题，必须保留剩余时间与已错次数，否则换题严格优于继续答题、且可错 2 次后换题排除全部选项。
 function newReviveQuiz() {
   reviveQuiz = makeQuiz(Math.random, reviveLastTitle);
   if (reviveQuiz) reviveLastTitle = reviveQuiz.poem.t;
-  reviveWrong = 0;
-  reviveTime = REVIVE_TIME_LIMIT;
-  reviveResolved = false;
 }
 
 function renderReviveChallenge() {
@@ -3237,8 +3830,11 @@ function renderReviveChallenge() {
   $('#rv-title').textContent = `${q.poem.d}·${q.poem.a}`;
   $('#rv-bar').style.width = `${Math.max(0, Math.min(100, (reviveTime / REVIVE_TIME_LIMIT) * 100))}%`;
   $('#btn-rv-reroll').disabled = reviveRerollLeft <= 0;
+  // 换题后反映真实容错状态（P0-4）：已错次数保留，不显示成"满血"默认提示；进度条沿用保留的 reviveTime
   const tip = $('#rv-hint');
-  if (tip) tip.textContent = '点击正确的一句 · 或按 1 / 2 / 3 / 4';
+  if (tip) tip.textContent = reviveWrong > 0
+    ? `已错 ${reviveWrong} 次（还可错 ${REVIVE_MAX_WRONG - reviveWrong} 次）· 换题不重置 · 点击正确的一句`
+    : '点击正确的一句 · 或按 1 / 2 / 3 / 4';
   const box = $('#rv-options');
   box.innerHTML = q.options.map((text, i) =>
     `<button class="rv-opt" type="button" data-i="${i}"><span class="rv-k">${i + 1}</span><span class="rv-tx">${text}</span></button>`
@@ -3311,10 +3907,11 @@ function succeedRevive() {
   P.invuln = REVIVE_INVULN;
   P.hitSquash = 0;
   if (playerSprite) { playerSprite.visible = true; playerSprite.alpha = 1; }
-  // 复活冲击波：清掉身边的敌人，避免复活即被打死
+  // 复活冲击波：清掉身边的普通敌人，避免复活即被打死（P0-3）
+  // Boss 不参与清场：否则送死→对诗复活即可秒掉 Boss 并置 waveTimer=waveDuration 白嫖整场 Boss 战。
   playFx('star', P.x, P.y, { scale: 1.6, tint: 0xffe066 });
   for (const e of enemies) {
-    if (e.dead) continue;
+    if (e.dead || e.bossLike) continue;
     if (dist2(P.x, P.y, e.x, e.y) < REVIVE_CLEAR_R * REVIVE_CLEAR_R) damageEnemy(e, 1e9, e.x, e.y);
   }
   updateHUD();
@@ -3386,7 +3983,7 @@ function updateHUD() {
     dom.xpFill.style.transform = `scaleX(${xpKey})`;
   }
   setTextCached(dom.lvText, 'lv', 'Lv.' + P.level);
-  setTextCached(dom.waveText, 'wave', '第 ' + wave + ' 波');
+  setTextCached(dom.waveText, 'wave', gameMode === 'limited' ? `第 ${wave}/${LIMITED_WAVES} 波` : '第 ' + wave + ' 波');
   setTextCached(dom.killText, 'kills', '击杀 ' + kills);
   setTextCached(dom.coinText, 'coins', '💎 ' + coins);
   setTextCached(dom.timeText, 'time', formatTime(elapsed));

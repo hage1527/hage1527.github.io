@@ -1,7 +1,7 @@
 // 实体绘制与数据：奶龙、敌人、投射物。
 // 奶龙主角用透明 PNG 立绘（九宫格抠图），其余为 PixiJS Graphics 代码绘制。
 // 敌人统一深棕描边（2.5px）+ 顶部白色高光 + 底部椭圆影；配色取色弱安全色。
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Graphics, Sprite, AnimatedSprite } from 'pixi.js';
 
 // ---------- 奶龙主角（PNG 立绘） ----------
 // texture: game.js 加载好的角色纹理；传入即显示对应奶龙。
@@ -40,19 +40,68 @@ export const ENEMY_TYPES = {
   bat:    { color: 0xe69f00, dark: 0x8a5a00, hp: 16, speed: 132, dmg: 7,  xp: 4, r: 13, name: '小蝙蝠' },
   rock:   { color: 0xb0a08c, dark: 0x6d6152, hp: 70, speed: 60,  dmg: 14, xp: 8, r: 20, name: '石头怪' },
   boss:   { color: 0xd55e00, dark: 0x7a2e00, hp: 620, speed: 100, dmg: 22, xp: 48, r: 38, name: '暴走火龙' },
+  // 大关卡专属小 Boss：三种完全不同的轮廓/配色，不再长得和精英怪一样
+  miniLava:   { color: 0xd94a2b, dark: 0x7a1d0b, hp: 680, speed: 74,  dmg: 18, xp: 48, r: 28, name: '熔岩甲虫' },
+  miniFrost:  { color: 0x73d7ff, dark: 0x21618c, hp: 860, speed: 68,  dmg: 20, xp: 56, r: 30, name: '霜骨巫妖' },
+  miniShadow: { color: 0x9b6bff, dark: 0x45207f, hp: 780, speed: 108, dmg: 19, xp: 52, r: 27, name: '暗影蜂后' },
+  // 两种模式的终极 Boss
+  reaper: { color: 0x2b1b3d, dark: 0x140b20, hp: 1500, speed: 88, dmg: 30, xp: 120, r: 46, name: '死神' },
+  // —— 中后期新增普通怪（pixelfx 精灵动画；各有独立攻击方式：远程/跳跃突进/速射/环形弹幕）——
+  ghost:     { color: 0xc9d4ff, dark: 0x555b9e, hp: 34, speed: 78,  dmg: 11, xp: 6, r: 16, name: '幽灵' },
+  frog:      { color: 0x7fd636, dark: 0x2f5e12, hp: 46, speed: 88,  dmg: 13, xp: 7, r: 16, name: '毒蛙' },
+  wisp:      { color: 0x3be0c8, dark: 0x0f5f5e, hp: 22, speed: 138, dmg: 9,  xp: 5, r: 12, name: '鬼火' },
+  jellyfish: { color: 0xf25cc1, dark: 0x6b1a55, hp: 64, speed: 58,  dmg: 15, xp: 8, r: 17, name: '水母' },
 };
+
+// 大关卡 Boss 类型（击杀后直接结束本波）
+export const BOSS_TYPES = new Set(['boss', 'miniLava', 'miniFrost', 'miniShadow', 'reaper']);
+export const MINI_BOSSES = ['miniLava', 'miniFrost', 'miniShadow'];
+export const GRAND_BOSSES = new Set(['boss', 'reaper']);
 
 const OUTLINE = 0x2b1b0c;   // 统一深棕描边
 const OUTLINE_W = 2.5;
 
-export function makeEnemy(type, isElite = false) {
+// anim：可选 pixelfx 精灵动画定义（{ frames, fps, loop, scale, anchor }，由 game.js loadFX 提供）
+// 传入且 type 为 slime/bat 时用 AnimatedSprite 取代 Graphics 手绘；其余类型 / 无动画时仍走手绘。
+export function makeEnemy(type, isElite = false, anim = null) {
   const t = ENEMY_TYPES[type];
   const c = new Container();
   const shadow = new Graphics().ellipse(0, t.r * 0.78, t.r * 0.92, t.r * 0.34).fill({ color: 0x000000, alpha: 0.28 });
-  const g = new Graphics();
   const s = isElite ? 1.25 : 1;
   c.scale.set(s);
   c.baseScale = s;
+
+  // —— 精灵动画分支（史莱姆 / 蝙蝠）——
+  // 结构保持 [shadow, inner(动画), ring?]：
+  //   c.body = inner  —— updateEnemy 每帧「赋值」body.y（浮动），动画在 inner 内部有固定基准 y，不会被吃掉；
+  //   c.gfx  = 动画精灵 —— 受击闪烁时改 alpha；
+  //   c.scale / c.baseScale 与手绘分支一致（朝向翻转 / 精英 1.25× 照旧）。
+  if (anim) {
+    const inner = new Container();
+    const a = new AnimatedSprite(anim.frames);
+    const anc = anim.anchor || [0.5, 0.5];
+    a.anchor.set(anc[0], anc[1]);
+    a.animationSpeed = anim.fps / 60;
+    a.loop = anim.loop !== false;
+    a.scale.set(anim.scale || 1);
+    if (anim.ground) a.y = t.r * 0.78; // 脚底锚点素材（史莱姆/幽灵/毒蛙/鬼火）：落到阴影中心（阴影 ellipse 也在 y = t.r*0.78）
+    a.play();
+    inner.addChild(a);
+    c.addChild(shadow, inner);
+    if (isElite) {
+      // 精英（小 Boss）金环标识：独立 Graphics，不随动画位移
+      const ring = new Graphics();
+      ring.circle(0, 0, t.r + 6).stroke({ width: 2.4, color: 0xffd93d, alpha: 0.85 });
+      ring.circle(0, 0, t.r + 10).stroke({ width: 1.4, color: 0xffb347, alpha: 0.45 });
+      c.addChild(ring);
+    }
+    c.gfx = a;
+    c.body = inner;
+    c.elite = isElite;
+    return c;
+  }
+
+  const g = new Graphics();
 
   if (type === 'slime') {
     g.ellipse(0, 0, t.r, t.r * 0.85).fill(t.color).stroke({ width: OUTLINE_W, color: OUTLINE });
@@ -76,6 +125,10 @@ export function makeEnemy(type, isElite = false) {
     g.poly([-8, -6, 2, -10, 8, -2, 0, 4]).fill({ color: 0xffffff, alpha: 0.3 });
     g.ellipse(0, t.r * 0.55, t.r * 0.55, t.r * 0.18).fill({ color: 0x000000, alpha: 0.16 });
     g.rect(-6, -3, 3, 3).fill(0x222); g.rect(3, -3, 3, 3).fill(0x222);
+  } else if (type === 'ghost' || type === 'frog' || type === 'wisp' || type === 'jellyfish') {
+    // 兜底手绘（精灵素材加载失败时）：圆身 + 眼睛
+    g.circle(0, 0, t.r).fill(t.color).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.circle(-t.r * 0.32, -2, 2.4).fill(0x222); g.circle(t.r * 0.32, -2, 2.4).fill(0x222);
   } else if (type === 'boss') {
     g.circle(0, 0, t.r).fill(t.color).stroke({ width: OUTLINE_W, color: OUTLINE });
     g.moveTo(-t.r + 4, -t.r + 6).lineTo(-t.r - 6, -t.r - 10).lineTo(-t.r + 14, -t.r + 2).fill(0xffd42e).stroke({ width: 2, color: OUTLINE });
@@ -87,6 +140,62 @@ export function makeEnemy(type, isElite = false) {
     g.circle(-11, -4, 3.2).fill(0x111); g.circle(13, -4, 3.2).fill(0x111);
     g.moveTo(-12, 12).lineTo(-6, 20).lineTo(0, 13).lineTo(6, 20).lineTo(12, 12).stroke({ width: 2.5, color: 0xffffff });
     g.circle(0, 4, 5).fill({ color: 0xffc107, alpha: 0.8 });
+  } else if (type === 'miniLava') {
+    // 熔岩甲虫：低矮硬壳 + 熔岩裂纹 + 双角，和圆滚滚的史莱姆完全不同
+    g.ellipse(0, 3, t.r, t.r * 0.76).fill(t.color).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.moveTo(-t.r + 5, -3).quadraticCurveTo(0, -t.r * 0.92, t.r - 5, -3).stroke({ width: 2.4, color: 0x7a1d0b });
+    g.moveTo(-t.r + 5, 9).quadraticCurveTo(0, t.r * 0.65, t.r - 5, 9).stroke({ width: 2, color: 0x7a1d0b });
+    g.moveTo(-14, -6).lineTo(-6, 2).lineTo(-11, 11).stroke({ width: 2.6, color: 0xffc107 });
+    g.moveTo(9, -8).lineTo(4, 3).lineTo(13, 9).stroke({ width: 2.6, color: 0xffc107 });
+    g.circle(-16, 8, 3).fill(0xffd93d); g.circle(15, 7, 3).fill(0xffd93d);
+    g.circle(0, -17, 10).fill(t.dark).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.moveTo(-8, -23).lineTo(-11, -33).lineTo(-3, -25).fill(0xffd42e).stroke({ width: 1.8, color: OUTLINE });
+    g.moveTo(8, -23).lineTo(11, -33).lineTo(3, -25).fill(0xffd42e).stroke({ width: 1.8, color: OUTLINE });
+    g.circle(-4, -18, 2.6).fill(0xfff3b0); g.circle(4, -18, 2.6).fill(0xfff3b0);
+    for (let i = -1; i <= 1; i++) {
+      g.moveTo(i * 11 - 4, 18).lineTo(i * 11 - 9, 27).stroke({ width: 2.2, color: OUTLINE });
+      g.moveTo(i * 11 + 4, 18).lineTo(i * 11 + 9, 27).stroke({ width: 2.2, color: OUTLINE });
+    }
+  } else if (type === 'miniFrost') {
+    // 霜骨巫妖：尖顶兜帽 + 冰晶法杖 + 浮空长袍，冷蓝配色
+    g.poly([-t.r + 4, t.r + 4, -16, -8, -10, -22, 0, -28, 10, -22, 16, -8, t.r - 4, t.r + 4, 8, t.r - 2, 0, t.r + 8, -8, t.r - 2])
+      .fill(0x2f6f9e).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.poly([-9, -10, 0, -26, 9, -10, 0, -4]).fill(t.color).stroke({ width: 1.8, color: OUTLINE });
+    g.ellipse(0, -17, 12, 13).fill(0x123047).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.circle(-4.5, -18, 3.2).fill(0xd8fbff); g.circle(4.5, -18, 3.2).fill(0xd8fbff);
+    g.poly([0, -36, -5, -27, 0, -22, 5, -27]).fill(0xbdf1ff).stroke({ width: 1.6, color: OUTLINE });
+    g.moveTo(20, -30).lineTo(22, 24).stroke({ width: 3.2, color: 0x8a5a2b });
+    g.poly([22, -36, 15, -26, 22, -18, 29, -26]).fill(0x9fe8ff).stroke({ width: 2, color: OUTLINE });
+    g.moveTo(-19, 2).lineTo(-26, -4).stroke({ width: 2, color: 0xbdf1ff });
+    g.moveTo(13, 12).lineTo(20, 8).stroke({ width: 2, color: 0xbdf1ff });
+  } else if (type === 'miniShadow') {
+    // 暗影蜂后：透明双翼 + 条纹腹部 + 螫针，飞行轮廓
+    g.ellipse(-19, -12, 17, 10).fill({ color: 0xc9a8ff, alpha: 0.45 }).stroke({ width: 1.8, color: 0x6b3fb0 });
+    g.ellipse(19, -12, 17, 10).fill({ color: 0xc9a8ff, alpha: 0.45 }).stroke({ width: 1.8, color: 0x6b3fb0 });
+    g.ellipse(0, 7, 16, 18).fill(t.color).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.moveTo(-14, 2).lineTo(14, 2).stroke({ width: 3, color: t.dark });
+    g.moveTo(-13, 11).lineTo(13, 11).stroke({ width: 3, color: t.dark });
+    g.circle(0, -10, 11).fill(t.dark).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.circle(0, -20, 8).fill(t.color).stroke({ width: 1.8, color: OUTLINE });
+    g.circle(-3.5, -21, 2.4).fill(0xfff3b0); g.circle(3.5, -21, 2.4).fill(0xfff3b0);
+    g.moveTo(-4, -27).lineTo(-9, -36).stroke({ width: 1.8, color: OUTLINE });
+    g.moveTo(4, -27).lineTo(9, -36).stroke({ width: 1.8, color: OUTLINE });
+    g.circle(-9, -36, 2).fill(0xffd93d); g.circle(9, -36, 2).fill(0xffd93d);
+    g.poly([-5, 22, 5, 22, 0, 34]).fill(0xffd93d).stroke({ width: 1.8, color: OUTLINE });
+  } else if (type === 'reaper') {
+    // 死神：兜帽长袍 + 发光双眼 + 巨大镰刀，终极 Boss 的剪影一眼可辨
+    g.circle(0, 0, t.r + 8).stroke({ width: 2.4, color: 0x9b6bff, alpha: 0.5 });
+    g.poly([-30, 40, -23, -6, -13, -29, 0, -38, 13, -29, 23, -6, 30, 40, 13, 30, 0, 40, -13, 30])
+      .fill(t.color).stroke({ width: OUTLINE_W, color: OUTLINE });
+    g.ellipse(0, -19, 15, 17).fill(0x3a2450).stroke({ width: 2, color: OUTLINE });
+    g.ellipse(0, -18, 10.5, 12).fill(0x0b0612);
+    g.circle(-5, -19, 3.4).fill(0x9dff6b); g.circle(5, -19, 3.4).fill(0x9dff6b);
+    g.moveTo(-6, -8).lineTo(0, -3).lineTo(6, -8).stroke({ width: 2, color: 0x9dff6b, alpha: 0.8 });
+    g.circle(0, 9, 6).fill(0xe8e3f5).stroke({ width: 1.6, color: OUTLINE });
+    g.circle(-2, 8, 1.6).fill(0x2b1b3d); g.circle(2, 8, 1.6).fill(0x2b1b3d);
+    g.moveTo(19, -33).lineTo(30, 36).stroke({ width: 4.5, color: 0x6b4a2a });
+    g.moveTo(12, -33).quadraticCurveTo(31, -50, 50, -25).quadraticCurveTo(32, -34, 12, -33)
+      .fill({ color: 0xdfe8ff, alpha: 0.92 }).stroke({ width: 2, color: OUTLINE });
   }
 
   // 精英（小 Boss）金环标识：一眼与普通怪区分
@@ -217,6 +326,12 @@ export function makeEnemyShot(kind) {
     g.circle(0, 0, 10).fill(0xff3b1f);
     g.circle(0, 0, 6.5).fill(0xffc107);
     g.circle(-2, -2, 3).fill(0xffffff);
+  } else if (kind === 'ice') {
+    // 冰锥：仍然保留危险红警示环，但核心是冰蓝色，和火球区分
+    g.circle(0, 0, 15).fill({ color: 0xff1744, alpha: 0.22 });
+    g.circle(0, 0, 12).stroke({ width: 2.6, color: 0xff2d55 });
+    g.poly([0, -11, -8, 0, 0, 11, 8, 0]).fill(0x9fe8ff).stroke({ width: 2, color: 0xe8fbff });
+    g.poly([0, -11, -8, 0, 0, 0]).fill({ color: 0xffffff, alpha: 0.55 });
   } else {
     g.circle(0, 0, 14).fill({ color: 0xff1744, alpha: 0.22 });
     g.circle(0, 0, 11).stroke({ width: 2.4, color: 0xff2d55 });
