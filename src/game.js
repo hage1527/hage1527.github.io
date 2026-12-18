@@ -4,7 +4,7 @@ import {
   Application, Container, Graphics, Text, Rectangle,
   Assets, AnimatedSprite, Texture
 } from 'pixi.js';
-import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, BOSS_TYPES, MINI_BOSSES, GRAND_BOSSES, makeStructure, makeGiftBox, makeObstacle, makeEnemyShot } from './entities.js?v=20261219';
+import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, BOSS_TYPES, MINI_BOSSES, GRAND_BOSSES, makeStructure, makeGiftBox, makeObstacle, makeEnemyShot, makeLandmark } from './entities.js?v=20261219';
 import { SFX, startBGM, stopBGM } from './audio.js?v=20261219';
 import { CHARACTERS, getCharacter } from './characters.js?v=20261219';
 import { POEMS, makeQuiz, normalizeLine } from './poems.js?v=20261219';
@@ -333,9 +333,9 @@ function refreshSynergy() {
 }
 
 // 游戏状态
-let app, world, bgLayer, groundLayer, fxLayer, obstacleLayer, structLayer, entityLayer, uiLayer;
+let app, world, bgLayer, groundLayer, landmarkLayer, fxLayer, obstacleLayer, structLayer, entityLayer, uiLayer;
 let playerSprite, camX = 0, camY = 0, shake = 0;
-let enemies = [], projectiles = [], orbs = [], effects = [], dmgTexts = [], pickups = [], structures = [], obstacles = [], shockwaves = [];
+let enemies = [], projectiles = [], orbs = [], effects = [], dmgTexts = [], pickups = [], structures = [], obstacles = [], landmarks = [], shockwaves = [];
 let keys = {};
 let state = 'menu'; // menu | select | playing | levelup | shop | paused | dying | revive | gameover
 
@@ -400,6 +400,7 @@ const THEMES = {
     bg: 0x2a4232, checkerA: 0x28402f, checkerB: 0x2b4534, border: 0x14251a,
     speck: [0x3a6043, 0.35], blade: 0x3f6b4a, path: [0x35452f, 0.20],
     flowers: [0xd9c26b, 0xd9a3a3, 0xb9c7e8, 0xe8e3d0], rocks: [0x5c685c, 0x8a948a],
+    water: { fill: 0x4aa8d8, deep: 0x2f7fb8, glow: 0xbfe9ff, bank: 0xd9c98f, kind: 'water' },
     obstacles: ['tree', 'pine', 'boulder'],
   },
   desert: {
@@ -407,6 +408,7 @@ const THEMES = {
     bg: 0x7a6238, checkerA: 0x755c34, checkerB: 0x80673c, border: 0x3d2f17,
     speck: [0xc9a86a, 0.32], blade: 0xb08c55, path: [0x866c3d, 0.16],
     flowers: [0xe8c98a, 0xd98a5c, 0xf2e3b8], rocks: [0x9c8358, 0xc4ab7c],
+    water: { fill: 0x3fb5c9, deep: 0x2a8fa6, glow: 0xd8f6ff, bank: 0xe0cb96, kind: 'water' },
     obstacles: ['cactus', 'ruin', 'boulder'],
   },
   snow: {
@@ -414,6 +416,7 @@ const THEMES = {
     bg: 0x4a5f72, checkerA: 0x44586a, checkerB: 0x50667a, border: 0x1f2c3a,
     speck: [0xdfefff, 0.45], blade: 0xbfd8ea, path: [0x52677b, 0.16],
     flowers: [0xffffff, 0xcfe8ff, 0xa8c8e8], rocks: [0x7b8c9c, 0xc0d2e0],
+    water: { fill: 0x9bd8f0, deep: 0x6aaed6, glow: 0xf2fbff, bank: 0xdfeaf5, kind: 'ice' },
     obstacles: ['pine', 'iceSpire', 'boulder'],
   },
   volcano: {
@@ -421,6 +424,7 @@ const THEMES = {
     bg: 0x2e2224, checkerA: 0x2a1f21, checkerB: 0x332629, border: 0x130c0d,
     speck: [0x4a3230, 0.55], blade: 0x6a3a2a, path: [0xff5722, 0.10],
     flowers: [0xff7a3d, 0xffb03a, 0xd94b2b], rocks: [0x4a4045, 0x6e5f62],
+    water: { fill: 0xff7a2a, deep: 0xc23a12, glow: 0xffe066, bank: 0x4a3030, kind: 'lava' },
     obstacles: ['obsidian', 'ruin', 'crystal'],
   },
   mushroom: {
@@ -428,6 +432,7 @@ const THEMES = {
     bg: 0x27333f, checkerA: 0x232e3a, checkerB: 0x2b3946, border: 0x101820,
     speck: [0x5fd6c8, 0.35], blade: 0x3f8f88, path: [0x31445a, 0.18],
     flowers: [0x7ef2d8, 0xc48bff, 0xffe066], rocks: [0x4b5f6e, 0x7d96a8],
+    water: { fill: 0x43d6c4, deep: 0x1e9a90, glow: 0xc8fff4, bank: 0x3a4a52, kind: 'water' },
     obstacles: ['mushroom', 'tree', 'crystal'],
   },
 };
@@ -456,15 +461,34 @@ const SHOT_R = { darkOrb: 11, rock: 11, fireball: 12, ice: 11 };
 // ---------- 商店特殊技能（多重射击 / 弹射 / 贯通） ----------
 const MOD_CAP = { extraShots: 4, bounce: 8, pierceBonus: 3, reflect: 3, lifesteal: 3, maxHpBonus: 3 };
 
-// ---------- 可破坏建筑与礼物（IMPL-FIX-04） ----------
+// ---------- 可破坏建筑与礼物（IMPL-FIX-04；2026-12-19 改为概率掉落 + 新增大宅/风车） ----------
 // 每波开始在地图随机生成 10–14 个建筑（避开玩家 180px、彼此间距 ≥60px、不阻挡移动，只可被攻击破坏）。
+// 被击毁时按 dropChance 掷骰：命中才掉落 drops 区间内数量的礼物盒（不是必然掉落）。
 const STRUCT_TYPES = {
-  crate:  { name: '木箱',   hp: 30,  r: 18, barY: -36, gifts: [1, 1], weight: 32 },
-  barrel: { name: '木桶',   hp: 50,  r: 18, barY: -46, gifts: [1, 2], weight: 26, boomR: 90, boomDmg: 25 },
-  house:  { name: '小木屋', hp: 110, r: 28, barY: -54, gifts: [2, 3], weight: 18 },
-  totem:  { name: '图腾柱', hp: 70,  r: 16, barY: -50, gifts: [1, 2], weight: 24 },
+  crate:   { name: '木箱',   hp: 30,  r: 18, barY: -36, drops: [1, 1], dropChance: 0.60, weight: 32 },
+  barrel:  { name: '木桶',   hp: 50,  r: 18, barY: -46, drops: [1, 2], dropChance: 0.70, weight: 26, boomR: 90, boomDmg: 25 },
+  house:   { name: '小木屋', hp: 110, r: 28, barY: -54, drops: [2, 3], dropChance: 0.90, weight: 18 },
+  totem:   { name: '图腾柱', hp: 70,  r: 16, barY: -50, drops: [1, 2], dropChance: 0.65, weight: 24 },
+  // 大型可破坏建筑：每波 1–2 个（占用建筑名额、替换普通建筑类型）；血厚、掉率高、掉更多、摧毁时大爆炸
+  manor:   { name: '大宅',   hp: 300, r: 50, barY: -94, drops: [2, 4], dropChance: 0.95, weight: 0, big: true },
+  windmill:{ name: '风车',   hp: 180, r: 34, barY: -98, drops: [1, 3], dropChance: 0.85, weight: 0, big: true },
 };
 const STRUCT_MIN = 10, STRUCT_MAX = 14, STRUCT_PLAYER_GAP = 180, STRUCT_GAP = 60;
+// 保底普通建筑类型（每波各 1 个）与大建筑池
+const STRUCT_BASE_TYPES = ['crate', 'barrel', 'house', 'totem'];
+// 每波大型可破坏建筑数量（从普通建筑池里替换出来）
+const STRUCT_BIG_MIN = 1, STRUCT_BIG_MAX = 2;
+const STRUCT_BIG_TYPES = ['manor', 'windmill'];
+
+// ---------- 大型地标（每波随机刷：湖泊 1–2 个 + 喷泉 0–1 个；不可破坏地形，阻挡玩家与敌人） ----------
+// 不进入 obstacles（保持普通障碍物 7–11 个不变），由 landmarks 独立管理并参与 resolveSolids。
+const LANDMARK_TYPES = {
+  lake:     { name: '湖泊', rMin: 112, rMax: 142, solid: true },
+  fountain: { name: '喷泉', rMin: 32,  rMax: 36,  solid: true },
+};
+const LAKE_MIN = 1, LAKE_MAX = 2, FOUNTAIN_CHANCE = 0.75;
+const LANDMARK_PLAYER_GAP = 230, LANDMARK_OBSTACLE_GAP = 46, LANDMARK_GAP = 60;
+let landmarkSeq = 0;
 const GIFT_MAGNET_R = 80, GIFT_PICKUP_R = 34, GIFT_LIFE = 30;
 // 礼物奖励权重：金币 40% / 回血 20% / 经验 25% / 狂暴 15%
 const GIFT_TABLE = [
@@ -481,9 +505,9 @@ function rollGiftKind() {
   return 'coin';
 }
 function rollStructureType() {
-  const total = Object.values(STRUCT_TYPES).reduce((s, t) => s + t.weight, 0);
+  const total = STRUCT_BASE_TYPES.reduce((s, k) => s + STRUCT_TYPES[k].weight, 0);
   let r = Math.random() * total;
-  for (const k in STRUCT_TYPES) { if ((r -= STRUCT_TYPES[k].weight) < 0) return k; }
+  for (const k of STRUCT_BASE_TYPES) { if ((r -= STRUCT_TYPES[k].weight) < 0) return k; }
   return 'crate';
 }
 const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -656,7 +680,32 @@ async function boot() {
       },
       clearStructures: () => clearStructures(),
       // —— IMPL-FIX-05 调试钩子 ——
-      setTheme: (key) => { applyTheme(key); spawnObstacles(); return currentTheme; },
+      setTheme: (key) => { applyTheme(key); spawnObstacles(); spawnLandmarks(); return currentTheme; },
+      spawnLandmarkAt: (type, ox = 0, oy = 0, r) => {
+        const t = LANDMARK_TYPES[type] ? type : 'lake';
+        const x = clamp(P.x + ox, 40, WORLD_W - 40), y = clamp(P.y + oy, 70, WORLD_H - 40);
+        const lm = createLandmark(t, x, y, r);
+        return { id: lm.id, type: lm.type, x: lm.x, y: lm.y, r: lm.r, solid: lm.solid };
+      },
+      clearLandmarks: () => clearLandmarks(),
+      landmarkTypes: () => Object.keys(LANDMARK_TYPES),
+      // 建筑掉落配置与掉落概率抽样（不生成实体，供测试统计）
+      dropConfig: () => Object.keys(STRUCT_TYPES).reduce((m, k) => {
+        m[k] = { hp: STRUCT_TYPES[k].hp, r: STRUCT_TYPES[k].r, drops: STRUCT_TYPES[k].drops.slice(), dropChance: STRUCT_TYPES[k].dropChance };
+        return m;
+      }, {}),
+      simulateDrops: (type, trials = 2000) => {
+        const t = STRUCT_TYPES[type];
+        if (!t) return null;
+        const hist = {};
+        let hit = 0, total = 0, min = Infinity, max = 0;
+        for (let i = 0; i < trials; i++) {
+          const n = rollStructureDrop(type);
+          hist[n] = (hist[n] || 0) + 1;
+          if (n > 0) { hit++; total += n; min = Math.min(min, n); max = Math.max(max, n); }
+        }
+        return { trials, hit, miss: trials - hit, rate: hit / trials, avg: total / trials, min: hit ? min : 0, max, hist };
+      },
       spawnObstacleAt: (type, ox = 0, oy = 0) => {
         const t = OBSTACLE_TYPES[type] ? type : 'boulder';
         const x = clamp(P.x + ox, 70, WORLD_W - 70), y = clamp(P.y + oy, 70, WORLD_H - 70);
@@ -664,7 +713,7 @@ async function boot() {
         const o = { id: ++obstacleSeq, type: t, x, y, r: OBSTACLE_TYPES[t].r, el };
         obstacles.push(o); return { id: o.id, type: o.type, x: o.x, y: o.y, r: o.r };
       },
-      clearObstacles: () => clearObstacles(),
+      clearObstacles: () => { clearObstacles(); clearLandmarks(); },
       addMod: (stat, n = 1) => { if (stat in P.mods) P.mods[stat] = Math.min(MOD_CAP[stat], Math.max(0, P.mods[stat] + n)); updateHUD(); return P.mods[stat]; },
       spawnEliteAt: (type, ox = 0, oy = 0, hpMul = 1) => {
         const e = makeEnemyEntity(ENEMY_TYPES[type] ? type : 'slime',
@@ -734,6 +783,8 @@ async function boot() {
         themeName: THEMES[currentTheme]?.name || '',
         obstacles: obstacles.length,
         obstacleList: obstacles.map(o => ({ id: o.id, type: o.type, x: Math.round(o.x), y: Math.round(o.y), r: o.r })),
+        landmarks: landmarks.length,
+        landmarkList: landmarks.map(lm => ({ id: lm.id, type: lm.type, x: Math.round(lm.x), y: Math.round(lm.y), r: Math.round(lm.r), solid: lm.solid })),
         enemyShots: enemyShots.length,
         enemyShotList: enemyShots.slice(0, 24).map(s => ({ kind: s.kind, x: Math.round(s.x), y: Math.round(s.y), dmg: +s.dmg.toFixed(1), travel: Math.round(s.travel || 0), range: s.range || 420 })),
         mods: { ...P.mods },
@@ -786,12 +837,13 @@ function buildLayers() {
   world = new Container();
   bgLayer = new Container();
   groundLayer = new Container();
+  landmarkLayer = new Container();
   fxLayer = new Container();
   obstacleLayer = new Container();
   structLayer = new Container();
   entityLayer = new Container();
   uiLayer = new Container();
-  world.addChild(groundLayer, fxLayer, obstacleLayer, structLayer, entityLayer, uiLayer);
+  world.addChild(groundLayer, landmarkLayer, fxLayer, obstacleLayer, structLayer, entityLayer, uiLayer);
   app.stage.addChild(bgLayer, world);
   applyTheme('grass');
 }
@@ -914,7 +966,81 @@ function spawnObstacles() {
   }
   return obstacles.length;
 }
+// ---------- 大型地标：生成 / 清理 / 动效（湖泊、喷泉） ----------
+function clearLandmarks() {
+  for (const lm of landmarks) {
+    if (lm.el && !lm.el.destroyed) { if (lm.el.parent) lm.el.parent.removeChild(lm.el); lm.el.destroy({ children: true }); }
+  }
+  landmarks = [];
+}
+function createLandmark(type, x, y, r) {
+  const key = LANDMARK_TYPES[type] ? type : 'lake';
+  const t = LANDMARK_TYPES[key];
+  const rr = r != null ? r : rand(t.rMin, t.rMax);
+  const th = THEMES[currentTheme] || THEMES.grass;
+  const el = makeLandmark(key, rr, th.water);
+  el.position.set(x, y);
+  landmarkLayer.addChild(el);
+  const lm = { id: ++landmarkSeq, type: key, x, y, r: rr, solid: !!t.solid, el };
+  landmarks.push(lm);
+  return lm;
+}
+// 每波随机：湖泊 1–2 个 + 喷泉 0–1 个；避让玩家、障碍物、彼此（椭圆间距，大湖留足空间）
+function spawnLandmarks() {
+  clearLandmarks();
+  const placed = [];
+  const half = (type, r) => type === 'lake' ? { hw: r * 1.06 + 18, hh: r * 0.82 + 14 } : { hw: r + 12, hh: r * 0.72 + 16 };
+  const trySpawn = (type, n) => {
+    const t = LANDMARK_TYPES[type];
+    if (!t) return;
+    for (let i = 0; i < n; i++) {
+      const rr = rand(t.rMin, t.rMax);
+      const { hw, hh } = half(type, rr);
+      let spot = null;
+      for (let attempt = 0; attempt < 220; attempt++) {
+        const x = rand(36 + hw, WORLD_W - 36 - hw);
+        const y = rand(64 + hh, WORLD_H - 56 - hh);
+        const pg = LANDMARK_PLAYER_GAP + Math.max(hw, hh);
+        if (dist2(x, y, P.x, P.y) < pg * pg) continue;
+        let ok = true;
+        for (const o of obstacles) {
+          const g = o.r + Math.max(hw, hh) + LANDMARK_OBSTACLE_GAP;
+          if (dist2(x, y, o.x, o.y) < g * g) { ok = false; break; }
+        }
+        if (!ok) continue;
+        for (const p of placed) {
+          const gx = (p.hw + hw) * 0.92 + LANDMARK_GAP;
+          const gy = (p.hh + hh) * 0.95 + LANDMARK_GAP;
+          const dx = x - p.x, dy = y - p.y;
+          if ((dx * dx) / (gx * gx) + (dy * dy) / (gy * gy) < 1) { ok = false; break; }
+        }
+        if (!ok) continue;
+        spot = { x, y }; break;
+      }
+      if (!spot) continue;
+      placed.push({ x: spot.x, y: spot.y, hw, hh });
+      createLandmark(type, spot.x, spot.y, rr);
+    }
+  };
+  trySpawn('lake', randInt(LAKE_MIN, LAKE_MAX));
+  if (Math.random() < FOUNTAIN_CHANCE) trySpawn('fountain', 1);
+  return landmarks.length;
+}
+// 每帧：湖面高光呼吸 / 喷泉水花脉动
+function updateLandmarks() {
+  for (const lm of landmarks) {
+    const el = lm.el;
+    if (!el || el.destroyed) continue;
+    if (el.ripple) el.ripple.alpha = 0.62 + 0.34 * Math.sin(elapsed * 1.7 + lm.id * 1.9);
+    if (el.spray) {
+      el.spray.scale.y = 1 + 0.10 * Math.sin(elapsed * 4.2 + lm.id * 1.3);
+      el.spray.alpha = 0.82 + 0.18 * Math.sin(elapsed * 5.5 + lm.id);
+    }
+  }
+}
+
 // 把实体推出障碍物（圆形碰撞）。tx/ty 传入目标点时沿切线向目标方向滑行（供敌人绕障）。
+// 大型地标（湖泊/喷泉）同样参与阻挡。
 function resolveSolids(ent, radius, tx, ty) {
   let x = ent.x, y = ent.y, blocked = false;
   for (let iter = 0; iter < 2; iter++) {
@@ -929,6 +1055,23 @@ function resolveSolids(ent, radius, tx, ty) {
       x = o.x + ux * minD; y = o.y + uy * minD;
       if (tx != null) {
         // 切线 (-uy, ux) 上朝目标方向滑动一点，避免正对障碍时被顶死
+        const toX = tx - x, toY = ty - y;
+        const cross = (-uy) * toX + ux * toY;
+        const s = cross >= 0 ? 1 : -1;
+        x += -uy * s * 1.6; y += ux * s * 1.6;
+      }
+    }
+    for (const lm of landmarks) {
+      if (!lm.solid) continue;
+      const dx = x - lm.x, dy = y - lm.y;
+      const minD = lm.r + radius;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= minD * minD) continue;
+      blocked = true;
+      const d = Math.sqrt(d2) || 0.001;
+      const ux = dx / d, uy = dy / d;
+      x = lm.x + ux * minD; y = lm.y + uy * minD;
+      if (tx != null) {
         const toX = tx - x, toY = ty - y;
         const cross = (-uy) * toX + ux * toY;
         const s = cross >= 0 ? 1 : -1;
@@ -1412,6 +1555,7 @@ function cleanupWorld() {
   }
   clearEnemyShots();
   clearObstacles();
+  clearLandmarks();
   for (const s of shockwaves) {
     if (s.g && !s.g.destroyed) { if (s.g.parent) s.g.parent.removeChild(s.g); s.g.destroy(); }
   }
@@ -1423,6 +1567,7 @@ function cleanupWorld() {
   }
   playerSprite = null;
   if (obstacleLayer) obstacleLayer.removeChildren();
+  if (landmarkLayer) landmarkLayer.removeChildren();
   structLayer.removeChildren();
   entityLayer.removeChildren();
   fxLayer.removeChildren();
@@ -1460,6 +1605,7 @@ function startGame() {
   themeOffset = randInt(0, THEME_KEYS.length - 1);
   applyTheme(THEME_KEYS[(themeOffset + wave - 1) % THEME_KEYS.length]);
   spawnObstacles(); // 不可毁坏障碍物（与主题对应）
+  spawnLandmarks(); // 大型地标：湖泊 / 喷泉（每波随机）
   spawnStructures(); // 每波开始：清掉旧建筑并随机生成 10–14 个新建筑
   camX = P.x - app.screen.width / 2; camY = P.y - app.screen.height / 2;
   perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: selectedChar.perk === 'champion' ? 0.25 : 0, critPicks: 0, phoenixUsed: false };
@@ -1521,6 +1667,7 @@ function update(ticker) {
   spawnEnemies(dt);
   updateEnemies(dt);
   updateEnemyShots(dt);
+  updateLandmarks();
   updateStructures(dt);
   updateProjectiles(dt);
   updateOrbs(dt);
@@ -1755,7 +1902,7 @@ function movePlayer(dt) {
   if (P.freezeT > 0) P.freezeT = Math.max(0, P.freezeT - dt);
   P.x = clamp(P.x + dx * P.speed * freezeMul * dt, 24, WORLD_W - 24);
   P.y = clamp(P.y + dy * P.speed * freezeMul * dt, 24, WORLD_H - 24);
-  if (obstacles.length) resolveSolids(P, 16); // 不可毁坏障碍物：不能直接走过去
+  if (obstacles.length || landmarks.length) resolveSolids(P, 16); // 不可毁坏障碍物 + 湖泊/喷泉：不能直接走过去
   playerSprite.position.set(P.x, P.y);
 
   // 受击挤压（缩放 squash）替代 alpha 抖动
@@ -2074,7 +2221,7 @@ function makeEnemyEntity(type, x, y, elite) {
     dashCd: 3, dashT: 0, atkCd: rand(1.4, 2.8), frogLeapT: 0,
     skillCd: rand(1.6, 3.4), leapT: 0, skillPhase: 0, skillTimer: 0, // 小 Boss / Boss 技能冷却、跳跃、死神三段轮换与延迟冲击波
   };
-  if (obstacles.length) resolveSolids(e, r * 0.85, P.x, P.y); // 不刷在障碍物里
+  if (obstacles.length || landmarks.length) resolveSolids(e, r * 0.85, P.x, P.y); // 不刷在障碍物 / 湖泊里
   enemies.push(e);
   return e;
 }
@@ -2359,7 +2506,7 @@ function updateEnemies(dt) {
     const leapMul = (e.leapT > 0 || e.frogLeapT > 0) ? 2.9 : 1;
     e.x = clamp(e.x + dx * e.speed * slowMul * dashMul * leapMul * dt, 20, WORLD_W - 20);
     e.y = clamp(e.y + dy * e.speed * slowMul * dashMul * leapMul * dt, 20, WORLD_H - 20);
-    if (obstacles.length) resolveSolids(e, e.r * 0.85, P.x, P.y); // 障碍物挡路（沿切线绕过）
+    if (obstacles.length || landmarks.length) resolveSolids(e, e.r * 0.85, P.x, P.y); // 障碍物 / 湖泊挡路（沿切线绕过）
     e.sprite.position.set(e.x, e.y);
 
     // 灼烧：每 0.4 秒跳伤 = 0.35 × 武器伤害（含羁绊与等级倍率）
@@ -2907,12 +3054,21 @@ function createStructure(type, x, y, hpOverride) {
   structures.push(st);
   return st;
 }
-function findStructureSpot(placed) {
+function findStructureSpot(placed, r = 18) {
   const pad = 64;
-  const farFromPlayer = (x, y) => dist2(x, y, P.x, P.y) >= STRUCT_PLAYER_GAP * STRUCT_PLAYER_GAP;
+  const playerGap = STRUCT_PLAYER_GAP + (r > 30 ? 90 : 0); // 大宅/风车离玩家更远
+  const farFromPlayer = (x, y) => dist2(x, y, P.x, P.y) >= playerGap * playerGap;
   const farFromOthers = (x, y) => {
-    for (const s of placed) if (dist2(x, y, s.x, s.y) < STRUCT_GAP * STRUCT_GAP) return false;
-    for (const o of obstacles) { const g = o.r + 46; if (dist2(x, y, o.x, o.y) < g * g) return false; }
+    for (const s of placed) {
+      // 普通建筑间距 ≥60（保持原规则）；涉及大建筑时按体型外扩避免视觉重叠
+      const need = STRUCT_GAP + (r > 30 ? r * 0.7 : 0) + (s.r > 30 ? s.r * 0.7 : 0);
+      if (dist2(x, y, s.x, s.y) < need * need) return false;
+    }
+    for (const o of obstacles) { const g = o.r + r + 40; if (dist2(x, y, o.x, o.y) < g * g) return false; }
+    for (const lm of landmarks) {
+      const g = (lm.type === 'lake' ? lm.r * 1.06 + 18 : lm.r + 12) + r + 36;
+      if (dist2(x, y, lm.x, lm.y) < g * g) return false;
+    }
     return true;
   };
   for (let attempt = 0; attempt < 180; attempt++) {
@@ -2927,26 +3083,32 @@ function findStructureSpot(placed) {
   }
   return null;
 }
-// 每波开始调用：清空旧建筑，随机生成 10–14 个（至少各 1 个木箱/木桶/小木屋/图腾柱），
-// 避开玩家中心 180px、彼此间距 ≥60px、不超出世界边界（四边留 64px 余量）。
+// 每波开始调用：清空旧建筑，随机生成 10–14 个（4 种普通建筑各 1 个保底 + 1–2 个大型建筑大宅/风车 + 其余随机普通建筑），
+// 避开玩家（大建筑 ≥270px）、障碍物、湖泊/喷泉，建筑间距 ≥60px（大建筑按体型外扩）、不超出世界边界（四边留 64px 余量）。
 function spawnStructures() {
   clearStructures();
   const count = randInt(STRUCT_MIN, STRUCT_MAX);
-  const types = Object.keys(STRUCT_TYPES); // crate / barrel / house / totem 各 1 个保底
+  const types = [...STRUCT_BASE_TYPES]; // crate / barrel / house / totem 各 1 个保底
+  const bigCount = Math.min(count - types.length, randInt(STRUCT_BIG_MIN, STRUCT_BIG_MAX));
+  for (let i = 0; i < bigCount; i++) types.push(STRUCT_BIG_TYPES[randInt(0, STRUCT_BIG_TYPES.length - 1)]);
   while (types.length < count) types.push(rollStructureType());
   shuffle(types);
   const placed = [];
   for (let i = 0; i < count; i++) {
-    const spot = findStructureSpot(placed);
-    if (!spot) break;
-    placed.push(spot);
-    createStructure(types[i], spot.x, spot.y);
+    const type = types[i];
+    const r = STRUCT_TYPES[type]?.r || 18;
+    const spot = findStructureSpot(placed, r);
+    if (!spot) continue;
+    placed.push({ x: spot.x, y: spot.y, r });
+    createStructure(type, spot.x, spot.y);
   }
   return structures.length;
 }
 function updateStructures(dt) {
   for (const st of structures) {
     if (st.dead) continue;
+    // 风车叶片持续旋转
+    if (st.type === 'windmill' && st.el && !st.el.destroyed && st.el.__blades) st.el.__blades.rotation = elapsed * 0.9 + st.id;
     if (st.shake > 0) {
       st.shake = Math.max(0, st.shake - dt);
       const k = st.shake / 0.16;
@@ -3000,21 +3162,33 @@ function destroyStructure(st, dropGifts = true) {
       if (!e.dead && !e.bossLike) { e.kb = 0.30; e.kbx = Math.cos(ang) * 420; e.kby = Math.sin(ang) * 420; }
     }
   } else {
-    playFx('pow', cx, cy, { scale: st.type === 'house' ? 1.1 : 0.85 });
-    playFx('boom', cx, cy, { scale: st.type === 'house' ? 1.0 : 0.6, tint: 0xffd8a0 });
-    if (!reduceMotion) shake = Math.max(shake, st.type === 'house' ? 7 : 4);
+    // 建筑摧毁特效：大宅/风车更大更炸裂
+    const big = st.type === 'manor' ? 2 : st.type === 'windmill' ? 1.6 : st.type === 'house' ? 1.1 : 1;
+    playFx('pow', cx, cy, { scale: 0.85 * big, tint: st.type === 'manor' ? 0xffe066 : undefined });
+    playFx('boom', cx, cy, { scale: 0.7 * big, tint: 0xffd8a0 });
+    if (st.type === 'manor' || st.type === 'windmill') {
+      playFx('star', cx, cy, { scale: 0.95 * big, tint: 0xffd54a });
+    }
+    if (!reduceMotion) shake = Math.max(shake, st.type === 'manor' ? 10 : st.type === 'windmill' ? 8 : st.type === 'house' ? 7 : 4);
     SFX.explode();
   }
-  // 掉落礼物（木箱 1 / 木桶 1–2 / 小木屋 2–3 / 图腾柱 1–2）
-  if (dropGifts) {
-    const n = randInt(t.gifts[0], t.gifts[1]);
-    for (let i = 0; i < n; i++) {
-      const a = rand(0, Math.PI * 2), rr = rand(6, st.r * 0.7);
-      spawnGift(rollGiftKind(),
-        clamp(cx + Math.cos(a) * rr, 24, WORLD_W - 24),
-        clamp(cy + Math.sin(a) * rr, 24, WORLD_H - 24));
-    }
+  // 概率掉落礼物：按 dropChance 掷骰命中才掉落 drops 区间内数量（不再必然掉落）
+  const n = dropGifts ? rollStructureDrop(st.type) : 0;
+  st.dropped = n;
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), rr = rand(6, st.r * 0.7);
+    spawnGift(rollGiftKind(),
+      clamp(cx + Math.cos(a) * rr, 24, WORLD_W - 24),
+      clamp(cy + Math.sin(a) * rr, 24, WORLD_H - 24));
   }
+}
+// 单次破坏的礼物掉落数：先按 dropChance 掷骰，未命中返回 0；命中返回 drops 区间随机整数
+function rollStructureDrop(type) {
+  const t = STRUCT_TYPES[type];
+  if (!t) return 0;
+  const chance = t.dropChance != null ? t.dropChance : 0.6;
+  if (Math.random() >= chance) return 0;
+  return randInt(t.drops[0], t.drops[1]);
 }
 
 // ---------- 波次 ----------
@@ -3050,6 +3224,7 @@ function nextWave() {
   // 每波切换地图主题（配色/装饰/障碍物全变），重刷障碍物与建筑
   applyTheme(THEME_KEYS[(themeOffset + wave - 1) % THEME_KEYS.length]);
   spawnObstacles();
+  spawnLandmarks(); // 大型地标（湖泊/喷泉）随主题重刷
   // 建筑每波重刷：清除上一波未破坏的旧建筑，按新波次随机生成 10–14 个（不跨波累积）
   spawnStructures();
   const th = THEMES[currentTheme];

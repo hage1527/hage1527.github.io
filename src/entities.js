@@ -477,6 +477,93 @@ export function makeStructure(type) {
     body.poly([-22, -9, 0, -29, 22, -9]).fill({ color: 0xffffff, alpha: 0.14 });
     body.moveTo(-31, -6).lineTo(31, -6).stroke({ width: 2, color: 0x9a2f27, alpha: 0.8 });
     body.circle(0, -36, 3).fill(0xffd93d).stroke({ width: 1.5, color: OUTLINE });
+  } else if (type === 'manor') {
+    // 大宅：双层奶油墙体 + 大红屋顶 + 阁楼圆窗 + 双窗 + 门廊 + 烟囱 + 旗杆（大型可破坏地标）
+    shadow.ellipse(0, 44, 58, 16).fill({ color: 0x000000, alpha: 0.30 });
+    // 烟囱（屋顶后）
+    body.roundRect(24, -66, 15, 32, 3).fill(0xb5654a).stroke({ width: OUTLINE_W, color: OUTLINE });
+    body.roundRect(21, -71, 21, 7, 2).fill(0xd98a6a).stroke({ width: 2, color: OUTLINE });
+    // 主墙体
+    body.roundRect(-46, -10, 92, 52, 5).fill(0xf3d9ad).stroke({ width: OUTLINE_W, color: OUTLINE });
+    // 墙体木筋（横梁 + 竖柱）
+    body.moveTo(-46, 6).lineTo(46, 6).stroke({ width: 2.4, color: 0x9a6534, alpha: 0.5 });
+    for (const vx of [-34, -16, 16, 34]) body.moveTo(vx, -10).lineTo(vx, 42).stroke({ width: 2, color: 0x9a6534, alpha: 0.42 });
+    // 石基
+    body.roundRect(-48, 34, 96, 10, 3).fill(0xb9b2a0).stroke({ width: 2, color: OUTLINE });
+    body.moveTo(-28, 34).lineTo(-28, 44).stroke({ width: 1.4, color: 0x7d786c, alpha: 0.7 });
+    body.moveTo(0, 34).lineTo(0, 44).stroke({ width: 1.4, color: 0x7d786c, alpha: 0.7 });
+    body.moveTo(28, 34).lineTo(28, 44).stroke({ width: 1.4, color: 0x7d786c, alpha: 0.7 });
+    // 左窗 / 右窗（亮灯 + 窗棂 + 花箱）
+    for (const wx of [-34, 22]) {
+      body.roundRect(wx, 12, 16, 17, 3).fill(0xffe082).stroke({ width: 2.2, color: OUTLINE });
+      body.moveTo(wx + 8, 12).lineTo(wx + 8, 29).stroke({ width: 1.4, color: 0x9a6534 });
+      body.moveTo(wx, 20.5).lineTo(wx + 16, 20.5).stroke({ width: 1.4, color: 0x9a6534 });
+      body.roundRect(wx - 2, 29, 20, 5, 2).fill(0x6f9a4f).stroke({ width: 1.6, color: OUTLINE });
+      body.circle(wx + 3, 28, 2.2).fill(0xff8fb0); body.circle(wx + 9, 27.4, 2.2).fill(0xffd93d); body.circle(wx + 14, 28, 2.2).fill(0xff8fb0);
+    }
+    // 木门 + 门廊柱 + 把手
+    body.roundRect(-14, 10, 28, 34, 4).fill(0x8a5527).stroke({ width: 2.4, color: OUTLINE });
+    body.moveTo(-14, 18).lineTo(14, 18).stroke({ width: 1.6, color: 0x5c3518, alpha: 0.7 });
+    body.circle(8, 28, 2.6).fill(0xffd93d).stroke({ width: 1, color: OUTLINE });
+    body.roundRect(-22, 2, 7, 42, 2).fill(0xe9c58c).stroke({ width: 2, color: OUTLINE });
+    body.roundRect(15, 2, 7, 42, 2).fill(0xe9c58c).stroke({ width: 2, color: OUTLINE });
+    body.roundRect(-26, -3, 52, 7, 2).fill(0xd98a6a).stroke({ width: 2, color: OUTLINE });
+    // 大红屋顶
+    body.poly([-56, -8, 0, -60, 56, -8]).fill(0xe0584b).stroke({ width: OUTLINE_W, color: OUTLINE });
+    body.poly([-40, -14, 0, -50, 40, -14]).fill({ color: 0xffffff, alpha: 0.15 });
+    // 瓦片横线
+    for (const ty of [-16, -26, -36]) {
+      const hw = 56 * (1 - (-ty + 8) / 52 * 0.86) - 8;
+      body.moveTo(-hw, ty).lineTo(hw, ty).stroke({ width: 1.6, color: 0x9a2f27, alpha: 0.45 });
+    }
+    body.moveTo(-56, -8).lineTo(56, -8).stroke({ width: 2.4, color: 0x9a2f27, alpha: 0.85 });
+    // 阁楼圆窗
+    body.circle(0, -24, 10).fill(0xffe082).stroke({ width: 2.4, color: OUTLINE });
+    body.moveTo(-9, -24).lineTo(9, -24).stroke({ width: 1.6, color: 0x9a6534 });
+    body.moveTo(0, -33).lineTo(0, -15).stroke({ width: 1.6, color: 0x9a6534 });
+    // 旗杆 + 黄旗
+    body.moveTo(0, -60).lineTo(0, -80).stroke({ width: 2.6, color: 0x5c3518 });
+    body.poly([0, -80, 20, -74, 0, -68]).fill(0xffd93d).stroke({ width: 1.8, color: OUTLINE });
+    body.circle(0, -60, 3.4).fill(0xffd93d).stroke({ width: 1.6, color: OUTLINE });
+  } else if (type === 'windmill') {
+    // 风车：石砌圆塔 + 红顶 + 木门 + 四片旋转风叶（el.blades 由 updateStructures 驱动）
+    shadow.ellipse(0, 42, 44, 13).fill({ color: 0x000000, alpha: 0.30 });
+    // 塔身（上窄下宽）
+    body.poly([-30, 40, -19, -40, 19, -40, 30, 40]).fill(0xf1e4c8).stroke({ width: OUTLINE_W, color: OUTLINE });
+    // 塔身石纹与高光
+    body.poly([-24, 34, -15, -34, -8, -34, -15, 34]).fill({ color: 0xffffff, alpha: 0.18 });
+    body.roundRect(-31, 34, 62, 10, 3).fill(0xb9b2a0).stroke({ width: 2, color: OUTLINE });
+    body.moveTo(-14, 18).lineTo(14, 18).stroke({ width: 1.8, color: 0xc4b393, alpha: 0.8 });
+    body.moveTo(-18, -4).lineTo(18, -4).stroke({ width: 1.8, color: 0xc4b393, alpha: 0.8 });
+    // 木门 + 小窗
+    body.roundRect(-10, 16, 20, 26, 4).fill(0x8a5527).stroke({ width: 2.4, color: OUTLINE });
+    body.circle(5, 30, 2.2).fill(0xffd93d).stroke({ width: 0.8, color: OUTLINE });
+    body.roundRect(-6, -26, 12, 14, 3).fill(0xffe082).stroke({ width: 2.2, color: OUTLINE });
+    body.moveTo(0, -26).lineTo(0, -12).stroke({ width: 1.4, color: 0x9a6534 });
+    // 红塔顶
+    body.poly([-25, -40, 0, -60, 25, -40]).fill(0xe0584b).stroke({ width: OUTLINE_W, color: OUTLINE });
+    body.poly([-17, -43, 0, -56, 17, -43]).fill({ color: 0xffffff, alpha: 0.15 });
+    // 旋转叶片容器（挂在塔顶前方）
+    const blades = new Container();
+    blades.position.set(0, -42);
+    const hub = new Graphics().circle(0, 0, 8).fill(0x6b4a2b).stroke({ width: 2.2, color: OUTLINE });
+    blades.addChild(hub);
+    for (let i = 0; i < 4; i++) {
+      const b = new Graphics();
+      // 单叶朝上：主轴 + 帆布 + 横格
+      b.roundRect(-3, -58, 6, 52, 2).fill(0x8a5a2b).stroke({ width: 1.8, color: OUTLINE });
+      b.roundRect(-11, -54, 19, 40, 3).fill(0xfff3d6).stroke({ width: 2, color: OUTLINE });
+      b.moveTo(-10, -40).lineTo(7, -40).stroke({ width: 1.4, color: 0xc4a77a });
+      b.moveTo(-10, -27).lineTo(7, -27).stroke({ width: 1.4, color: 0xc4a77a });
+      b.moveTo(0, -54).lineTo(0, -14).stroke({ width: 1.4, color: 0xc4a77a });
+      b.rotation = i * Math.PI / 2;
+      blades.addChild(b);
+    }
+    c.__blades = blades;
+    // 叶片要压在塔顶前面：先挂载 body 再添加 blades
+    c.addChild(shadow, body, blades);
+    c.body = body;
+    return c;
   } else {
     // 图腾柱 totem：彩色面具柱 + 羽毛翅膀 + 金色双角
     shadow.ellipse(0, 20, 19, 7).fill({ color: 0x000000, alpha: 0.28 });
@@ -503,6 +590,101 @@ export function makeStructure(type) {
   }
 
   c.addChild(shadow, body);
+  c.body = body;
+  return c;
+}
+
+// ---------- 大型地标（不可破坏地形：湖泊 / 喷泉） ----------
+// lake：椭圆湖泊（岸线 + 浅滩 + 深水 + 主题专属装饰：荷叶小鸭 / 冰裂 / 熔岩泡）
+// fountain：石砌双层喷泉（中央水柱 + 动态水花 spray）
+// water = { fill, deep, glow, bank, kind: 'water'|'ice'|'lava' }，由主题决定配色
+export function makeLandmark(type, r = 130, water = {}) {
+  const c = new Container();
+  const shadow = new Graphics();
+  const body = new Graphics();
+  const w = {
+    fill: water.fill ?? 0x4aa8d8,
+    deep: water.deep ?? 0x2f7fb8,
+    glow: water.glow ?? 0xbfe9ff,
+    bank: water.bank ?? 0xd9c98f,
+    kind: water.kind || 'water',
+  };
+  if (type === 'lake') {
+    const rx = r * 1.06, ry = r * 0.82;
+    // 岸（外圈沙地 / 浅滩）+ 底影
+    shadow.ellipse(0, 8, rx + 18, ry + 14).fill({ color: 0x000000, alpha: 0.22 });
+    body.ellipse(0, 3, rx + 18, ry + 14).fill(w.bank).stroke({ width: 3, color: 0x5b4636, alpha: 0.55 });
+    // 浅水过渡带
+    body.ellipse(0, 1, rx + 8, ry + 6).fill(w.glow).stroke({ width: 2, color: w.fill, alpha: 0.8 });
+    // 水面
+    body.ellipse(0, 0, rx, ry).fill(w.fill).stroke({ width: 3, color: w.deep });
+    // 深水区
+    body.ellipse(-rx * 0.1, ry * 0.12, rx * 0.7, ry * 0.6).fill({ color: w.deep, alpha: 0.42 });
+    // 水面高光弧
+    body.moveTo(-rx * 0.55, -ry * 0.3).quadraticCurveTo(-rx * 0.2, -ry * 0.6, rx * 0.25, -ry * 0.42).stroke({ width: 3.4, color: 0xffffff, alpha: 0.4 });
+    body.moveTo(rx * 0.1, ry * 0.28).quadraticCurveTo(rx * 0.38, ry * 0.14, rx * 0.62, ry * 0.12).stroke({ width: 2.6, color: 0xffffff, alpha: 0.28 });
+    // 岸边石头
+    body.ellipse(-rx * 0.86, ry * 0.42, 15, 10).fill(0x8f9188).stroke({ width: 2, color: 0x3b2f22 });
+    body.ellipse(rx * 0.8, -ry * 0.5, 12, 8).fill(0xa3a59c).stroke({ width: 2, color: 0x3b2f22 });
+    if (w.kind === 'lava') {
+      // 熔岩湖：亮橙裂纹 + 气泡
+      body.moveTo(-rx * 0.45, 0).quadraticCurveTo(-rx * 0.1, -ry * 0.3, rx * 0.3, -ry * 0.05).stroke({ width: 2.4, color: 0xffe066, alpha: 0.75 });
+      body.moveTo(-rx * 0.2, ry * 0.34).quadraticCurveTo(rx * 0.12, ry * 0.16, rx * 0.46, ry * 0.3).stroke({ width: 2, color: 0xffd23a, alpha: 0.7 });
+      for (const [bx, by, br] of [[-rx * 0.3, -ry * 0.2, 7], [rx * 0.18, ry * 0.24, 5], [rx * 0.42, -ry * 0.28, 4]]) {
+        body.circle(bx, by, br).fill({ color: 0xffe066, alpha: 0.85 });
+      }
+    } else if (w.kind === 'ice') {
+      // 冰湖：冰裂纹
+      body.moveTo(-rx * 0.4, -ry * 0.15).lineTo(-rx * 0.12, ry * 0.05).lineTo(rx * 0.1, -ry * 0.2).lineTo(rx * 0.36, ry * 0.02)
+        .stroke({ width: 2, color: 0xffffff, alpha: 0.6 });
+      body.moveTo(-rx * 0.12, ry * 0.05).lineTo(-rx * 0.02, ry * 0.42).stroke({ width: 1.6, color: 0xffffff, alpha: 0.5 });
+    } else {
+      // 荷叶 + 睡莲 + 小黄鸭
+      for (const [lx, ly, lr] of [[-rx * 0.42, ry * 0.3, 12], [-rx * 0.2, ry * 0.5, 9], [rx * 0.34, ry * 0.34, 10]]) {
+        body.ellipse(lx, ly, lr, lr * 0.62).fill(0x4fae62).stroke({ width: 1.8, color: 0x2b6b3a });
+        body.moveTo(lx, ly).lineTo(lx + lr * 0.7, ly - lr * 0.25).stroke({ width: 1.4, color: 0x2b6b3a, alpha: 0.8 });
+      }
+      body.circle(-rx * 0.42, ry * 0.26, 4).fill(0xff8fb0);
+      body.circle(-rx * 0.42, ry * 0.26, 1.6).fill(0xffe066);
+      // 小黄鸭
+      const dx = rx * 0.16, dy = -ry * 0.22;
+      body.ellipse(dx, dy, 11, 8).fill(0xffe066).stroke({ width: 2, color: 0x5b4636 });
+      body.circle(dx + 8, dy - 7, 6).fill(0xffe066).stroke({ width: 2, color: 0x5b4636 });
+      body.poly([dx + 12, dy - 8, dx + 20, dy - 5, dx + 12, dy - 3]).fill(0xff8c42).stroke({ width: 1.4, color: 0x5b4636 });
+      body.circle(dx + 9, dy - 8, 1.8).fill(0x2a2211);
+    }
+    // 动态高光层（updateLandmarks 做呼吸效果）
+    const gloss = new Graphics();
+    gloss.ellipse(-rx * 0.2, -ry * 0.34, rx * 0.26, ry * 0.1).fill({ color: 0xffffff, alpha: 0.22 });
+    gloss.ellipse(rx * 0.3, ry * 0.08, rx * 0.16, ry * 0.06).fill({ color: 0xffffff, alpha: 0.16 });
+    c.addChild(shadow, body, gloss);
+    c.ripple = gloss;
+  } else {
+    // 喷泉：石砌双层水池 + 中央水柱 + 动态水花
+    const wr = r * 0.9;
+    shadow.ellipse(0, 26, wr + 10, 13).fill({ color: 0x000000, alpha: 0.26 });
+    body.ellipse(0, 12, wr + 4, wr * 0.56).fill(0xcfc9bb).stroke({ width: OUTLINE_W, color: OUTLINE });
+    body.ellipse(0, 8, wr, wr * 0.46).fill(w.fill).stroke({ width: 2.6, color: w.deep });
+    body.ellipse(-wr * 0.3, 2, wr * 0.4, wr * 0.16).fill({ color: 0xffffff, alpha: 0.28 });
+    body.roundRect(-6, -26, 12, 36, 3).fill(0xd6d0c2).stroke({ width: 2.4, color: OUTLINE });
+    body.ellipse(0, -27, 19, 7).fill(0xddd7c8).stroke({ width: 2.4, color: OUTLINE });
+    body.ellipse(0, -27, 14, 4.2).fill(w.glow);
+    body.ellipse(0, -23, 6, 2.4).fill({ color: w.fill, alpha: 0.75 });
+    body.circle(0, -31, 4).fill(0xe8e2d4).stroke({ width: 2, color: OUTLINE });
+    // 动态水花（spray 由 updateLandmarks 做缩放脉动）
+    const spray = new Container();
+    spray.position.set(0, -30);
+    const sg = new Graphics();
+    sg.roundRect(-3, -24, 6, 26, 3).fill(w.glow).stroke({ width: 1.6, color: w.fill });
+    sg.moveTo(0, -22).quadraticCurveTo(-18, -26, -24, 6).stroke({ width: 3, color: w.glow, alpha: 0.9 });
+    sg.moveTo(0, -22).quadraticCurveTo(18, -26, 24, 6).stroke({ width: 3, color: w.glow, alpha: 0.9 });
+    for (const [sx, sy, sr] of [[-25, 10, 3.2], [25, 10, 3.2], [-12, -27, 2.6], [12, -27, 2.6], [0, -30, 3]]) {
+      sg.circle(sx, sy, sr).fill(w.glow).stroke({ width: 1.2, color: w.deep, alpha: 0.8 });
+    }
+    spray.addChild(sg);
+    c.addChild(shadow, body, spray);
+    c.spray = spray;
+  }
   c.body = body;
   return c;
 }
