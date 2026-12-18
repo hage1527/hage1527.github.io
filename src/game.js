@@ -7,6 +7,7 @@ import {
 import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, makeStructure, makeGiftBox, makeObstacle, makeEnemyShot } from './entities.js';
 import { SFX, startBGM, stopBGM } from './audio.js';
 import { CHARACTERS, getCharacter } from './characters.js';
+import { POEMS, makeQuiz, normalizeLine } from './poems.js';
 
 // ---------- 全局配置 ----------
 const WORLD_W = 2000, WORLD_H = 1500;
@@ -319,7 +320,24 @@ let app, world, bgLayer, groundLayer, fxLayer, obstacleLayer, structLayer, entit
 let playerSprite, camX = 0, camY = 0, shake = 0;
 let enemies = [], projectiles = [], orbs = [], effects = [], dmgTexts = [], pickups = [], structures = [], obstacles = [], shockwaves = [];
 let keys = {};
-let state = 'menu'; // menu | select | playing | levelup | shop | paused | gameover
+let state = 'menu'; // menu | select | playing | levelup | shop | paused | dying | revive | gameover
+
+// ---------- 诗句复活系统 ----------
+// 死亡后进入「诗句挑战」：随机给出一句古诗的上句或下句，4 选 1 选出能对上的另一半即可复活。
+export const REVIVE_MAX = 2;            // 每局复活次数
+const REVIVE_TIME_LIMIT = 25;           // 答题倒计时（秒）
+const REVIVE_MAX_WRONG = 2;             // 最多答错次数，超过则挑战失败
+const REVIVE_HP_RATIO = 0.7;            // 复活后恢复的生命比例
+const REVIVE_INVULN = 3;                // 复活后的无敌时间（秒）
+const REVIVE_CLEAR_R = 260;             // 复活时清场的半径
+let revivesLeft = REVIVE_MAX;
+let reviveQuiz = null;                  // 当前题目 { poem, given, ask, answer, answerIndex, options }
+let reviveWrong = 0;                    // 本题已答错次数
+let reviveTime = 0;                     // 剩余时间（秒）
+let reviveRerollLeft = 1;               // 「换一首」剩余次数
+let reviveLastTitle = '';               // 上一题标题（避免连续重复）
+let reviveResolved = false;             // 已判定（等待揭晓动画）
+
 let wave = 1, waveTimer = 0, waveDuration = 26, spawnAcc = 0, kills = 0, elapsed = 0;
 let coins = 0; // 商店货币：由拾取掉落物累积
 let structureGenSeq = 0; // 建筑唯一 id（贯穿判定用）
@@ -529,6 +547,22 @@ async function boot() {
       killNear: (r = 150) => { const r2 = r * r; for (const e of enemies) if (!e.dead && dist2(e.x, e.y, P.x, P.y) <= r2) { e.hp = 0; killEnemy(e); } },
       spawnHeart: (ox, oy) => spawnPickup('heart', P.x + (ox || 0), P.y + (oy || 0)),
       hurtPlayer: (d) => hurtPlayer(d),
+      // —— 诗句复活系统（测试用）——
+      killPlayer: () => { P.hp = 0; gameOver(); return state; },
+      answerRevive: (i) => answerRevive(i),
+      rerollRevive: () => rerollRevive(),
+      giveUpRevive: () => giveUpRevive(),
+      setReviveTime: (v) => { reviveTime = v; },
+      reviveState: () => ({
+        state, revivesLeft, wrong: reviveWrong, time: +reviveTime.toFixed(2), reroll: reviveRerollLeft,
+        quiz: reviveQuiz ? {
+          poem: reviveQuiz.poem.t, author: reviveQuiz.poem.a, dynasty: reviveQuiz.poem.d,
+          given: reviveQuiz.given, ask: reviveQuiz.ask, answer: reviveQuiz.answer,
+          answerIndex: reviveQuiz.answerIndex, options: reviveQuiz.options.slice(),
+        } : null,
+      }),
+      poems: () => POEMS.map(p => ({ t: p.t, a: p.a, d: p.d, u: p.u, l: p.l })),
+      poemQuiz: () => { const q = makeQuiz(); return q ? { poem: q.poem.t, given: q.given, ask: q.ask, answer: q.answer, answerIndex: q.answerIndex, options: q.options.slice() } : null; },
       setHp: (v) => { P.hp = v; updateHUD(); },
       setWave: (n) => { wave = n; waveDuration = wave % 5 === 0 ? 36 : 26; },
       setLevel: (n) => { P.level = Math.max(1, Math.floor(n) || 1); updateHUD(); },
@@ -661,6 +695,7 @@ async function boot() {
         hpLow: dom.hpWrap ? dom.hpWrap.classList.contains('low') : false,
         touch: { active: touchActive, x: touchVec.x, y: touchVec.y },
         bestWave,
+        revivesLeft, reviveActive: state === 'revive', reviveWrong,
         lsChar: (() => { try { return localStorage.getItem(LS_CHAR); } catch (e) { return null; } })(),
         lsBest: (() => { try { return localStorage.getItem(LS_BEST); } catch (e) { return null; } })(),
         synergy: { active: synergyCache.active.map(a => a.name + ' x' + a.count + ' T' + a.tier), bonus: { ...synergyCache.bonus } },
@@ -1071,7 +1106,7 @@ function bindUI() {
   dom.weaponList = $('#weapon-list');
   dom.synergyList = $('#synergy-list');
   dom.menu = $('#menu'); dom.select = $('#select'); dom.levelup = $('#levelup'); dom.gameover = $('#gameover');
-  dom.shop = $('#shop'); dom.pause = $('#pause');
+  dom.shop = $('#shop'); dom.pause = $('#pause'); dom.revive = $('#revive');
   dom.cards = $('#cards');
   dom.goStats = $('#go-stats');
   dom.lvUpNum = $('#lv-up-num'); dom.lvUpLeft = $('#lv-up-left');
@@ -1086,6 +1121,9 @@ function bindUI() {
   $('#btn-shop-refresh').addEventListener('click', refreshShop);
   $('#btn-resume').addEventListener('click', resumeGame);
   $('#btn-quit-menu').addEventListener('click', quitToMenu);
+  // 诗句复活挑战
+  $('#btn-rv-reroll').addEventListener('click', rerollRevive);
+  $('#btn-rv-giveup').addEventListener('click', giveUpRevive);
   // HUD 右上角暂停按钮（点击/触屏均可；按钮在 paused/levelup/shop 时被 overlay 盖住，不会误触）
   dom.pauseBtn = $('#btn-pause');
   if (dom.pauseBtn) {
@@ -1124,6 +1162,13 @@ function bindKeys() {
       return;
     }
     const digit = digitIndex(e);
+    if (state === 'revive') {
+      // 诗句挑战：1–4 选择答案，R 换一首，Esc 放弃复活
+      if (digit >= 0 && digit < 4) { answerRevive(digit); e.preventDefault(); return; }
+      if (e.code === 'KeyR') { rerollRevive(); e.preventDefault(); return; }
+      if (e.code === 'Escape') { giveUpRevive(); e.preventDefault(); return; }
+      return;
+    }
     if (state === 'levelup') {
       if (digit >= 0 && digit < 3) { chooseCard(digit); e.preventDefault(); return; }
       if (e.code === 'Enter') { chooseCard(0); e.preventDefault(); }
@@ -1268,6 +1313,7 @@ function startGame() {
   if (selectedChar.perk === 'hug') P.weapons[startWeapon].level = 2; // 拥抱：初始武器 Lv.2
   refreshSynergy(); // 计算初始羁绊
   wave = 1; waveTimer = 0; waveDuration = 26; spawnAcc = 0; kills = 0; elapsed = 0; coins = 0; bossAlive = false; shake = 0;
+  revivesLeft = REVIVE_MAX; reviveQuiz = null; reviveWrong = 0; reviveTime = 0; reviveRerollLeft = 1; reviveLastTitle = '';
   rageT = 0;
   giftStats = { spawned: 0, picked: 0, coin: 0, heal: 0, xp: 0, rage: 0, coinTotal: 0, xpTotal: 0 };
   // 第 1 波地图主题（随机起点，之后每波轮换）
@@ -1289,6 +1335,7 @@ function startGame() {
   dom.levelup.style.display = 'none';
   dom.shop.style.display = 'none';
   dom.pause.style.display = 'none';
+  dom.revive.style.display = 'none';
   dom.hud.style.display = 'block';
   $('#hero-name-tag').textContent = '🦖 ' + heroName;
   $('#perk-chip').innerHTML = `${selectedChar.emoji} <b>${selectedChar.skillName}</b> · ${selectedChar.skillDesc}`;
@@ -1309,6 +1356,7 @@ function showBanner(text) {
 // ---------- 主循环 ----------
 function update(ticker) {
   const dt = Math.min(ticker.deltaMS / 1000, 0.05);
+  if (state === 'revive') { updateReviveTimer(dt); return; }
   if (state !== 'playing') return;
   elapsed += dt;
   waveTimer += dt;
@@ -3106,6 +3154,7 @@ function resumeGame() {
 function quitToMenu() {
   dom.pause.style.display = 'none';
   dom.gameover.style.display = 'none';
+  dom.revive.style.display = 'none';
   dom.hud.style.display = 'none';
   dom.shop.style.display = 'none';
   dom.levelup.style.display = 'none';
@@ -3118,10 +3167,11 @@ function quitToMenu() {
   dom.menu.style.display = 'flex';
 }
 
-// ---------- 结束 ----------
+// ---------- 结束 / 诗句复活 ----------
+// 死亡 → 若还有复活机会则进入「诗句挑战」，否则直接结算
 function gameOver() {
-  if (state === 'gameover') return;
-  state = 'gameover';
+  if (state !== 'playing') return;
+  state = 'dying';
   SFX.gameover();
   stopBGM();
   playFx('boom', P.x, P.y);
@@ -3129,6 +3179,17 @@ function gameOver() {
   if (playerSprite) playerSprite.visible = false;
   if (wave > bestWave) { bestWave = wave; saveBest(); }
   dom.hud.style.display = 'none';
+  setTimeout(() => {
+    if (state !== 'dying') return;
+    if (revivesLeft > 0) openReviveChallenge();
+    else showGameOverPanel();
+  }, 700);
+}
+
+// 结算面板（挑战失败 / 用完复活机会 / 放弃复活）
+function showGameOverPanel(reason = '') {
+  state = 'gameover';
+  dom.revive.style.display = 'none';
   $('#go-title').textContent = `${heroName} 倒下了`;
   dom.goStats.innerHTML = `
     <div><span>存活波数</span><b>${wave}</b></div>
@@ -3136,7 +3197,150 @@ function gameOver() {
     <div><span>等级</span><b>${P.level}</b></div>
     <div><span>存活时间</span><b>${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')}</b></div>
     <div style="grid-column:1/-1"><span>最高纪录</span><b>第 ${bestWave} 波</b></div>`;
-  setTimeout(() => { if (state === 'gameover') dom.gameover.style.display = 'flex'; }, 700);
+  const tip = $('#go-tip');
+  if (tip) {
+    tip.textContent = reason || (revivesLeft > 0 ? '复活机会已用完' : '');
+    tip.style.display = reason || revivesLeft > 0 ? 'block' : 'none';
+  }
+  dom.gameover.style.display = 'flex';
+}
+
+// ---------- 诗句挑战 ----------
+function openReviveChallenge() {
+  state = 'revive';
+  reviveWrong = 0;
+  reviveTime = REVIVE_TIME_LIMIT;
+  reviveRerollLeft = 1;
+  reviveResolved = false;
+  newReviveQuiz();
+  dom.revive.style.display = 'flex';
+  renderReviveChallenge();
+  SFX.levelup();
+}
+
+function newReviveQuiz() {
+  reviveQuiz = makeQuiz(Math.random, reviveLastTitle);
+  if (reviveQuiz) reviveLastTitle = reviveQuiz.poem.t;
+  reviveWrong = 0;
+  reviveTime = REVIVE_TIME_LIMIT;
+  reviveResolved = false;
+}
+
+function renderReviveChallenge() {
+  if (!reviveQuiz) return;
+  const q = reviveQuiz;
+  $('#rv-left').textContent = String(revivesLeft);
+  const rw = $('#rv-reward');
+  if (rw) rw.textContent = `答对后回复 ${Math.round(REVIVE_HP_RATIO * 100)}% 生命 · ${REVIVE_INVULN} 秒无敌`;
+  $('#rv-dir').textContent = `请接${q.ask}`;
+  $('#rv-line').textContent = q.given;
+  $('#rv-title').textContent = `${q.poem.d}·${q.poem.a}`;
+  $('#rv-bar').style.width = `${Math.max(0, Math.min(100, (reviveTime / REVIVE_TIME_LIMIT) * 100))}%`;
+  $('#btn-rv-reroll').disabled = reviveRerollLeft <= 0;
+  const tip = $('#rv-hint');
+  if (tip) tip.textContent = '点击正确的一句 · 或按 1 / 2 / 3 / 4';
+  const box = $('#rv-options');
+  box.innerHTML = q.options.map((text, i) =>
+    `<button class="rv-opt" type="button" data-i="${i}"><span class="rv-k">${i + 1}</span><span class="rv-tx">${text}</span></button>`
+  ).join('');
+  for (const btn of box.querySelectorAll('.rv-opt')) {
+    btn.addEventListener('click', () => answerRevive(+btn.dataset.i));
+  }
+}
+
+function updateReviveTimer(dt) {
+  if (state !== 'revive' || reviveResolved) return;
+  reviveTime -= dt;
+  const bar = $('#rv-bar');
+  if (bar) bar.style.width = `${Math.max(0, Math.min(100, (reviveTime / REVIVE_TIME_LIMIT) * 100))}%`;
+  if (reviveTime <= 0) failRevive('时间到，挑战失败');
+}
+
+// 选答案：答对 → 揭晓全诗后复活；答错 → 标记该项并扣一次机会
+function answerRevive(idx) {
+  if (state !== 'revive' || !reviveQuiz || reviveResolved) return false;
+  const q = reviveQuiz;
+  if (!Number.isInteger(idx) || idx < 0 || idx >= q.options.length) return false;
+  if (idx === q.answerIndex) { revealAnswer(q, idx); return true; }
+  reviveWrong++;
+  const btn = document.querySelector(`#rv-options .rv-opt[data-i="${idx}"]`);
+  if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+  SFX.hurt();
+  if (reviveWrong >= REVIVE_MAX_WRONG) failRevive('答错太多，挑战失败');
+  else {
+    const tip = $('#rv-hint');
+    if (tip) tip.textContent = `答错了（还可错 ${REVIVE_MAX_WRONG - reviveWrong} 次）· 再选一次`;
+  }
+  return false;
+}
+
+// 答对：先揭晓全诗，1 秒后再复活
+function revealAnswer(q, idx) {
+  reviveResolved = true;
+  const btn = document.querySelector(`#rv-options .rv-opt[data-i="${idx}"]`);
+  if (btn) { btn.classList.add('right'); btn.disabled = true; }
+  for (const b of document.querySelectorAll('#rv-options .rv-opt')) b.disabled = true;
+  const dir = $('#rv-dir');
+  if (dir) dir.textContent = '答对了！';
+  const tip = $('#rv-hint');
+  if (tip) tip.textContent = `《${q.poem.t}》·${q.poem.a}：${q.poem.u}，${q.poem.l}`;
+  const bar = $('#rv-bar');
+  if (bar) bar.style.width = '100%';
+  SFX.levelup();
+  setTimeout(() => { if (state === 'revive') succeedRevive(); }, 1000);
+}
+
+// 换一首：重新出题（次数有限）
+function rerollRevive() {
+  if (state !== 'revive' || reviveRerollLeft <= 0 || reviveResolved) return false;
+  reviveRerollLeft--;
+  newReviveQuiz();
+  renderReviveChallenge();
+  return true;
+}
+
+// 答对：原地复活
+function succeedRevive() {
+  if (state !== 'revive') return;
+  const q = reviveQuiz;
+  revivesLeft--;
+  state = 'playing';
+  dom.revive.style.display = 'none';
+  dom.hud.style.display = 'block';
+  P.hp = Math.max(1, Math.round(maxHpTotal() * REVIVE_HP_RATIO));
+  P.invuln = REVIVE_INVULN;
+  P.hitSquash = 0;
+  if (playerSprite) { playerSprite.visible = true; playerSprite.alpha = 1; }
+  // 复活冲击波：清掉身边的敌人，避免复活即被打死
+  playFx('star', P.x, P.y, { scale: 1.6, tint: 0xffe066 });
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (dist2(P.x, P.y, e.x, e.y) < REVIVE_CLEAR_R * REVIVE_CLEAR_R) damageEnemy(e, 1e9, e.x, e.y);
+  }
+  updateHUD();
+  startBGM();
+  showBanner(`📜 复活成功！${q.poem.t}·${q.poem.a}`);
+  SFX.levelup();
+}
+
+// 挑战失败
+function failRevive(reason = '挑战失败') {
+  if (state !== 'revive') return;
+  const q = reviveQuiz;
+  reviveResolved = true;
+  state = 'gameover';
+  dom.revive.style.display = 'none';
+  const suffix = q ? `（正确答案：${q.answer} · 《${q.poem.t}》）` : '';
+  showGameOverPanel(reason + suffix);
+}
+
+// 放弃复活：直接结算
+function giveUpRevive() {
+  if (state !== 'revive') return;
+  reviveResolved = true;
+  state = 'gameover';
+  dom.revive.style.display = 'none';
+  showGameOverPanel('放弃了复活机会');
 }
 
 // ---------- 相机 ----------
