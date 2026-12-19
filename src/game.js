@@ -85,7 +85,7 @@ const WEAPONS = {
   needle:   { name: '钢针连射', desc: '高速连发细针', icon: '📍', baseCd: 0.42, dmg: 8, cat: 'missile', shape: 'needle', behavior: 'aim', count: 2, tier: 1 },
   dart:     { name: '回旋飞镖', desc: '三枚回旋镖穿透敌群（穿透 3）', icon: '🪃', baseCd: 1.3, dmg: 16, cat: 'missile', shape: 'dart', behavior: 'fan', count: 3, pierce: 3, tier: 2 },
   wind:     { name: '御风刃', desc: '扇形风刃切开前路', icon: '🌪️', baseCd: 1.1, dmg: 11, cat: 'missile', shape: 'wind', behavior: 'fan', count: 5, tier: 3 },
-  spike:    { name: '黄金尖刺', desc: '向八方发射尖刺', icon: '⚡', baseCd: 2.2, dmg: 20, cat: 'missile', shape: 'spike', behavior: 'ring', count: 5, tier: 2 },
+  spike:    { name: '黄金尖刺', desc: '向四周发射尖刺', icon: '⚡', baseCd: 2.2, dmg: 20, cat: 'missile', shape: 'spike', behavior: 'ring', count: 5, tier: 2 },
   // —— 泡泡系 bubble（攻速+拾取）—— 40 / 44.4(环绕) / 48 / 53.3(环绕) / 45 / 传说 153
   bubble:   { name: '吐泡泡', desc: '向四周喷射泡泡弹', icon: '💧', baseCd: 1.5, dmg: 10, cat: 'bubble', shape: 'bubble', behavior: 'ring', count: 6, tier: 1 },
   orbit:    { name: '护航泡泡', desc: '环绕奶龙旋转护体', icon: '🫧', baseCd: 0, dmg: 12, cat: 'bubble', shape: 'bubble', behavior: 'orbit', count: 2, tier: 2 },
@@ -93,53 +93,53 @@ const WEAPONS = {
   moon:     { name: '月华水镜', desc: '环绕的水月法球', icon: '🌙', baseCd: 0, dmg: 14, cat: 'bubble', shape: 'moon', behavior: 'orbit', count: 2, tier: 3 },
   coin:     { name: '金币飞旋', desc: '抛出三枚旋转金币', icon: '🪙', baseCd: 1.0, dmg: 15, cat: 'bubble', shape: 'coin', behavior: 'aim', count: 3, tier: 1 },
   // —— 元素系 element（灼烧/暴击）—— 30 / 28 / 45 / 31.3 / 50 / 传说 82(AoE)
-  fire:     { name: '烈焰吐息', desc: '喷射火焰弹，附带灼烧', icon: '🔥', baseCd: 0.9, dmg: 27, cat: 'element', shape: 'fire', behavior: 'aim', burn: true, tier: 1 },
+  fire:     { name: '烈焰吐息', desc: '喷射火球，附带灼烧', icon: '🔥', baseCd: 0.9, dmg: 27, cat: 'element', shape: 'fire', behavior: 'aim', burn: true, tier: 1 },
   ice:      { name: '寒冰棱晶', desc: '冰晶减速敌人', icon: '❄️', baseCd: 1.0, dmg: 14, cat: 'element', shape: 'ice', behavior: 'aim', count: 2, slow: true, tier: 1 },
   bolt:     { name: '雷霆闪电', desc: '闪电链跳跃攻击', icon: '🌩️', baseCd: 1.2, dmg: 18, cat: 'element', shape: 'bolt', behavior: 'aim', count: 3, chain: true, tier: 2 },
-  meteor:   { name: '流星火雨', desc: '天降陨石范围爆炸', icon: '☄️', baseCd: 2.3, dmg: 72, cat: 'element', shape: 'fire', behavior: 'meteor', tier: 2 },
+  meteor:   { name: '流星火雨', desc: '天降陨石范围爆炸', icon: '☄️', baseCd: 2.3, dmg: 72, cat: 'element', shape: 'fire', behavior: 'meteor', impact: 'meteor', tier: 2 },
   leaf:     { name: '荆棘叶刃', desc: '旋转飞叶割裂敌人', icon: '🍃', baseCd: 1.4, dmg: 14, cat: 'element', shape: 'leaf', behavior: 'ring', count: 5, tier: 3 },
   // —— 近战系 melee（护甲/生命）—— 36 / 30.9 / 50 / 31.1 / 32 / 传说 178
   claw:     { name: '龙爪撕裂', desc: '近身爪击，高频伤害', icon: '🐾', baseCd: 0.5, dmg: 18, cat: 'melee', shape: 'claw', behavior: 'melee', tier: 1 },
   bone:     { name: '骨矛投掷', desc: '投掷骨矛穿透一列敌人（穿透 5）', icon: '🦴', baseCd: 1.1, dmg: 34, cat: 'melee', shape: 'bone', behavior: 'aim', pierce: 5, tier: 1 },
   feather:  { name: '羽刃风暴', desc: '释放一圈锋利羽毛', icon: '🪶', baseCd: 1.5, dmg: 15, cat: 'melee', shape: 'feather', behavior: 'ring', count: 5, tier: 3 },
-  star:     { name: '流星锤', desc: '重锤砸击并击退（穿透 4）', icon: '⭐', baseCd: 1.8, dmg: 56, cat: 'melee', shape: 'star', behavior: 'aim', pierce: 4, tier: 2 },
-  orb:      { name: '魔能法球', desc: '缓慢强力的法球（穿透 2）', icon: '🔮', baseCd: 1.5, dmg: 24, cat: 'melee', shape: 'orb', behavior: 'aim', count: 2, pierce: 2, tier: 2 },
+  star:     { name: '流星锤', desc: '重锤砸击并击退（穿透 4）', icon: '⭐', baseCd: 1.8, dmg: 56, cat: 'melee', shape: 'hammer', behavior: 'aim', pierce: 4, tier: 2 },
+  orb:      { name: '魔能法球', desc: '缓慢强力的法球（穿透 2）', icon: '🔮', baseCd: 1.5, dmg: 24, cat: 'melee', shape: 'orb', behavior: 'aim', count: 2, pierce: 2, speed: 240, tier: 2 },
   // —— 召唤系 summon（拾取/经验）—— 30 / 44.4(环绕) / 28.6 / 28.3 / 40.3 / 传说 140
   heart:    { name: '爱心飞吻', desc: '自动追踪敌人的爱心', icon: '💗', baseCd: 0.7, dmg: 21, cat: 'summon', shape: 'heart', behavior: 'aim', homing: 3.2, tier: 1 },
   power:    { name: '星愿精灵', desc: '环绕的守护星，碰撞伤害', icon: '✨', baseCd: 0, dmg: 10, cat: 'summon', shape: 'star', behavior: 'orbit', count: 2, tier: 1 },
   halo:     { name: '圣光光环', desc: '周期性治疗并震伤周身', icon: '😇', baseCd: 2.8, dmg: 80, cat: 'summon', shape: 'star', behavior: 'nova', heal: 12, tier: 3 },
-  bat:      { name: '暗影蝙蝠', desc: '召唤追踪敌人的暗影', icon: '🦇', baseCd: 1.2, dmg: 17, cat: 'summon', shape: 'claw', behavior: 'aim', count: 2, homing: 2.6, tier: 2 },
-  drone:    { name: '机械蜂群', desc: '密集的机械针刺', icon: '🐝', baseCd: 0.62, dmg: 5, cat: 'summon', shape: 'needle', behavior: 'ring', count: 5, tier: 2 },
+  bat:      { name: '暗影蝙蝠', desc: '召唤追踪敌人的暗影', icon: '🦇', baseCd: 1.2, dmg: 17, cat: 'summon', shape: 'bat', behavior: 'aim', count: 2, homing: 2.6, tier: 2 },
+  drone:    { name: '机械蜂群', desc: '密集的机械针刺', icon: '🐝', baseCd: 0.62, dmg: 5, cat: 'summon', shape: 'droneNeedle', behavior: 'ring', count: 5, tier: 2 },
   // —— 奥妙系 unique（全能）—— 52.5 / 33.8 / 42.9 / 45 / 32 / 传说 200
-  rainbow:  { name: '彩虹泡泡', desc: '七彩弹幕席卷全场', icon: '🌈', baseCd: 1.6, dmg: 14, cat: 'unique', shape: 'bubble', behavior: 'ring', count: 6, speed: 230, tier: 2 },
-  thunder:  { name: '雷神之锤', desc: '召唤强力落雷', icon: '⚡', baseCd: 2.6, dmg: 88, cat: 'unique', shape: 'bolt', behavior: 'meteor', tier: 1 },
-  blossom:  { name: '樱花飞舞', desc: '花瓣旋转扩散', icon: '🌸', baseCd: 1.4, dmg: 10, cat: 'unique', shape: 'feather', behavior: 'ring', count: 6, tier: 1 },
-  galaxy:   { name: '银河漩涡', desc: '追踪的星系法球', icon: '🌌', baseCd: 1.0, dmg: 15, cat: 'unique', shape: 'orb', behavior: 'aim', count: 3, homing: 1.8, tier: 2 },
-  // 初始武器「奶霸之冠」：专属环形王冠光刃（8 枚旋转金刃、穿透 2、DPS≈53），不再和圣光光环一样是 nova 治疗
-  crown:    { name: '奶霸之冠', desc: '旋转的王冠光刃环（穿透 2）', icon: '👑', baseCd: 3.0, dmg: 20, cat: 'unique', shape: 'star', behavior: 'ring', count: 8, pierce: 2, speed: 250, range: 380, tier: 3 },
-  // 初始武器「涅槃圣羽」：奶凤专属，10 枚旋转圣光羽（穿透 2、带灼烧），与奶霸王冠区分
-  phoenixWing: { name: '涅槃圣羽', desc: '旋转的圣光羽刃环（穿透 2 · 灼烧）', icon: '🕊️', baseCd: 2.6, dmg: 18, cat: 'unique', shape: 'feather', behavior: 'ring', count: 10, pierce: 2, burn: true, speed: 265, range: 400, tier: 3 },
+  rainbow:  { name: '彩虹泡泡', desc: '七彩弹幕席卷全场', icon: '🌈', baseCd: 1.6, dmg: 14, cat: 'unique', shape: 'bubble', behavior: 'ring', count: 6, speed: 230, rainbow: true, tier: 2 },
+  thunder:  { name: '雷神之锤', desc: '召唤强力落雷', icon: '⚡', baseCd: 2.6, dmg: 88, cat: 'unique', shape: 'bolt', behavior: 'meteor', impact: 'lightning', tier: 1 },
+  blossom:  { name: '樱花飞舞', desc: '花瓣旋转扩散', icon: '🌸', baseCd: 1.4, dmg: 10, cat: 'unique', shape: 'petal', behavior: 'ring', count: 6, tier: 1 },
+  galaxy:   { name: '银河漩涡', desc: '追踪的星系法球', icon: '🌌', baseCd: 1.0, dmg: 15, cat: 'unique', shape: 'orb', behavior: 'aim', count: 3, homing: 1.8, galaxy: true, tier: 2 },
+  // 初始武器「奶霸之冠」：专属环形爆发星刃（8 枚星刃、穿透 2、DPS≈53），不再和圣光光环一样是 nova 治疗
+  crown:    { name: '奶霸之冠', desc: '向四周爆发八枚星刃（穿透 2）', icon: '👑', baseCd: 3.0, dmg: 20, cat: 'unique', shape: 'star', behavior: 'ring', count: 8, pierce: 2, speed: 250, range: 380, tier: 3 },
+  // 初始武器「涅槃圣羽」：奶凤专属，放射 10 枚圣光羽刃（穿透 2、带灼烧），与奶霸王冠区分
+  phoenixWing: { name: '涅槃圣羽', desc: '放射十枚圣光羽刃（穿透 2 · 灼烧）', icon: '🕊️', baseCd: 2.6, dmg: 18, cat: 'unique', shape: 'feather', behavior: 'ring', count: 10, pierce: 2, burn: true, speed: 265, range: 400, tier: 3 },
   // —— 传说武器（tier 4，第 4 波结束后的商店解锁；武器栏满时可替换掉级别更低的武器）——
   // 传说 invested：金色光环弹体 + 命中爆闪 + 闪电链；每持有一把全武器伤害 +18%、暴击 +5%（最多 3 把）
-  dragoncannon: { name: '龙息重炮', desc: '【传说】三连追踪龙焰重弹贯穿敌群（穿透 4）· 金环龙焰 + 闪电链', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'fire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 620, tier: 4 },
+  dragoncannon: { name: '龙息重炮', desc: '【传说】三连追踪龙焰重弹贯穿敌群（穿透 4）· 金环龙焰 + 闪电链', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'dragonfire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 620, tier: 4 },
   tsunami:  { name: '灭世海啸', desc: '【传说】十道巨浪席卷四周并减速（穿透 3）· 金环海啸 + 闪电链', icon: '🌊', baseCd: 1.7, dmg: 26, cat: 'bubble', shape: 'wave', behavior: 'ring', count: 10, pierce: 3, slow: true, speed: 230, range: 400, tier: 4 },
-  volcano:  { name: '熔岩天罚', desc: '【传说】天降熔岩巨坑范围爆炸并灼烧 · 金环天罚 + 闪电链', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', burn: true, range: 580, tier: 4 },
-  axe:      { name: '龙神裂天斧', desc: '【传说】六道巨斧风刃横扫前方（穿透 4）· 金环裂天 + 闪电链', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'claw', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 520, tier: 4 },
-  kirin:    { name: '星界麒麟', desc: '【传说】四只追踪麒麟圣火撕咬敌人（穿透 2）· 金环圣火 + 闪电链', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'orb', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 600, tier: 4 },
+  volcano:  { name: '熔岩天罚', desc: '【传说】天降熔岩巨坑范围爆炸并灼烧 · 金环天罚 + 闪电链', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', impact: 'lava', burn: true, range: 580, tier: 4 },
+  axe:      { name: '龙神裂天斧', desc: '【传说】六道巨斧风刃横扫前方（穿透 4）· 金环裂天 + 闪电链', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'axe', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 520, tier: 4 },
+  kirin:    { name: '星界麒麟', desc: '【传说】四只追踪麒麟圣火撕咬敌人（穿透 2）· 金环圣火 + 闪电链', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'kirin', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 600, tier: 4 },
   genesis:  { name: '创世星环', desc: '【传说】十二枚创世星弹爆发席卷四周（穿透 2）· 金环星弹 + 闪电链', icon: '💫', baseCd: 1.8, dmg: 30, cat: 'unique', shape: 'star', behavior: 'ring', count: 12, pierce: 2, speed: 300, range: 420, tier: 4 },
   // —— 扩展武器（新增 6 把，每系 1 把：沿用原有行为/射程/定价规则，形状与弹道各有区分）——
-  javelin:      { name: '雷霆标枪', desc: '高速双矛贯穿一列敌人（穿透 3）', icon: '🔱', baseCd: 0.9, dmg: 20, cat: 'missile', shape: 'bolt', behavior: 'aim', count: 2, pierce: 3, speed: 480, tier: 2 },
+  javelin:      { name: '雷霆标枪', desc: '高速双矛贯穿一列敌人（穿透 3）', icon: '🔱', baseCd: 0.9, dmg: 20, cat: 'missile', shape: 'javelin', behavior: 'aim', count: 2, pierce: 3, speed: 480, tier: 2 },
   coral:        { name: '珊瑚弹幕', desc: '扇形喷射泡沫弹幕', icon: '🪸', baseCd: 1.2, dmg: 13, cat: 'bubble', shape: 'bubble', behavior: 'fan', count: 4, speed: 280, tier: 2 },
-  thunderstorm: { name: '雷云风暴', desc: '周身雷环持续放电', icon: '⛈️', baseCd: 2.2, dmg: 15, cat: 'element', shape: 'bolt', behavior: 'ring', count: 7, speed: 270, tier: 3 },
-  scythe:       { name: '收割镰刀', desc: '大范围横扫并击退近身敌人', icon: '🌾', baseCd: 0.9, dmg: 32, cat: 'melee', shape: 'claw', behavior: 'melee', tier: 2 },
-  fairy:        { name: '花仙使者', desc: '两只追踪光灵连续出击', icon: '🧚', baseCd: 0.85, dmg: 17, cat: 'summon', shape: 'feather', behavior: 'aim', count: 2, homing: 2.8, tier: 2 },
-  starfall:     { name: '星陨天降', desc: '召唤星陨连续轰击敌群', icon: '🌠', baseCd: 2.0, dmg: 70, cat: 'unique', shape: 'star', behavior: 'meteor', tier: 2 },
+  thunderstorm: { name: '雷云风暴', desc: '召来雷云，多道落雷从天劈下', icon: '⛈️', baseCd: 2.2, dmg: 15, cat: 'element', shape: 'bolt', behavior: 'storm', count: 7, tier: 3 },
+  scythe:       { name: '收割镰刀', desc: '多把镰刀横扫近身敌人并击退', icon: '🌾', baseCd: 0.9, dmg: 32, cat: 'melee', shape: 'scythe', behavior: 'melee', tier: 2 },
+  fairy:        { name: '花仙使者', desc: '两只追踪光灵连续出击', icon: '🧚', baseCd: 0.85, dmg: 17, cat: 'summon', shape: 'fairy', behavior: 'aim', count: 2, homing: 2.8, tier: 2 },
+  starfall:     { name: '星陨天降', desc: '召唤星陨从天轰击敌群', icon: '🌠', baseCd: 2.0, dmg: 70, cat: 'unique', shape: 'star', behavior: 'meteor', impact: 'star', tier: 2 },
 };
 
 // 武器射程（IMPL-FIX-05 追加 / IMPL-FIX-07 放宽）：任何武器不再全屏打击，超出射程 / 飞行距离即消失或无法锁定
 // 瞄准/扇形/环形/陨石按攻击距离；近战/光环/环绕本身就是近身范围（由各自半径公式控制）
 // IMPL-FIX-07：中后期怪群更密，射程整体上调约 15–20%（aim 520→600 / fan 420→500 / ring 300→360 / meteor 480→560），上限仍 ≤620 不全屏
-const RANGE_BY_BEHAVIOR = { aim: 600, fan: 500, ring: 360, meteor: 560, melee: 96, nova: 170, orbit: 96 };
+const RANGE_BY_BEHAVIOR = { aim: 600, fan: 500, ring: 360, storm: 360, meteor: 560, melee: 96, nova: 170, orbit: 96 };
 const weaponRange = (def) => def.range || RANGE_BY_BEHAVIOR[def.behavior] || 480;
 
 // 标称 DPS 估算（用于商店定价）：dmg × count / cd；环绕按 0.45s 命中节奏
@@ -1155,6 +1155,123 @@ function updateShockwaves(dt) {
   }
 }
 
+// ---------- 自定义逐帧特效（落雷 / 天降物 / 镰刀横扫） ----------
+// 与 pixelfx 特效共用 effects 生命周期；tick(dt, fx) 返回 true 时提前结束。
+function playCustomFx(build, ttl, tick) {
+  const sp = build();
+  fxLayer.addChild(sp);
+  const fx = { sp, life: 0, done: false, ttl, dead: false, tick };
+  effects.push(fx);
+  return fx;
+}
+function strokePolyline(g, pts, width, color, alpha = 1) {
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+  g.stroke({ width, color, alpha });
+}
+// 从落点正上方 148px 落下的视觉：lightning=雷云+锯齿雷柱，meteor=火球，star=星屑，lava=熔岩弹
+function playSkyStrike(x, y, kind = 'lightning', scale = 1) {
+  const c = new Container();
+  const top = -148 * scale;
+  let falling = null;
+  if (kind === 'lightning') {
+    // 雷云：三层灰云团 + 闪电柱（外辉 / 黄芯 / 白亮芯）
+    const cloud = new Graphics();
+    cloud.ellipse(-26, 0, 25, 13).fill(0x697185).stroke({ width: 2, color: 0x343c4f });
+    cloud.ellipse(0, -7, 31, 17).fill(0x7b8499).stroke({ width: 2, color: 0x343c4f });
+    cloud.ellipse(27, 2, 22, 12).fill(0x5f687c).stroke({ width: 2, color: 0x343c4f });
+    cloud.ellipse(-6, 8, 27, 9).fill(0x555e72);
+    cloud.position.set(0, top);
+    c.addChild(cloud);
+    falling = new Graphics();
+    const pts = [[0, 0], [-10, 24], [7, 40], [-8, 66], [11, 84], [-5, 112], [3, 132], [0, 148]];
+    strokePolyline(falling, pts, 13 * scale, 0x7f6cff, 0.3);
+    strokePolyline(falling, pts, 6 * scale, 0xffe14d, 0.95);
+    strokePolyline(falling, pts, 2.2 * scale, 0xffffff, 1);
+    falling.position.set(0, top);
+    c.addChild(falling);
+  } else {
+    falling = new Graphics();
+    if (kind === 'star') {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, r = (i % 2 ? 6 : 15) * scale;
+        pts.push(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      falling.poly(pts).fill(0xfff0a8).stroke({ width: 2, color: 0xffa726 });
+      falling.moveTo(0, 12 * scale).lineTo(0, 62 * scale).stroke({ width: 5 * scale, color: 0xffd166, alpha: 0.45 });
+    } else if (kind === 'lava') {
+      falling.circle(0, 0, 15 * scale).fill(0xff5722).stroke({ width: 2, color: 0x8b1f00 });
+      falling.circle(-3, -3, 7 * scale).fill(0xffc43d);
+      falling.moveTo(0, 13 * scale).lineTo(0, 68 * scale).stroke({ width: 9 * scale, color: 0xff6b2c, alpha: 0.42 });
+    } else {
+      falling.circle(0, 0, 13 * scale).fill(0xff6b2c).stroke({ width: 2, color: 0x7a2400 });
+      falling.circle(-3, -3, 6 * scale).fill(0xffd166);
+      falling.moveTo(0, 12 * scale).lineTo(0, 66 * scale).stroke({ width: 8 * scale, color: 0xff9a3d, alpha: 0.4 });
+    }
+    falling.position.set(0, top);
+    c.addChild(falling);
+  }
+  const ground = new Graphics().ellipse(0, 0, 30 * scale, 11 * scale)
+    .fill({ color: kind === 'lightning' ? 0xfff6b0 : 0xffc43d, alpha: 0.85 });
+  c.addChild(ground);
+  c.position.set(x, y);
+  const duration = 0.62;
+  playCustomFx(() => c, duration, (dt, f) => {
+    const k = clamp(f.life / duration, 0, 1);
+    if (k < 0.16) {
+      // 下落阶段：从云层/高空落到落点
+      falling.y = top * (1 - k / 0.16);
+      falling.alpha = 1;
+      ground.alpha = 0;
+    } else if (k < 0.34) {
+      // 命中闪光：闪电额外做频闪
+      falling.alpha = kind === 'lightning' && Math.floor(f.life * 46) % 2 ? 0.35 : 1;
+      ground.alpha = 0.85 * (1 - (k - 0.16) / 0.18);
+    } else {
+      c.alpha = 1 - (k - 0.34) / 0.66;
+    }
+    return k >= 1;
+  });
+}
+// 镰刀：弯月刀刃 + 短柄（刀口朝右），三把沿弧线依次横扫
+function drawScythe(g) {
+  g.moveTo(-20, 13).lineTo(8, -4).stroke({ width: 4.5, color: 0x7a4a22 });
+  g.moveTo(-20, 13).lineTo(8, -4).stroke({ width: 1.5, color: 0xc98d53 });
+  g.moveTo(4, -6)
+    .quadraticCurveTo(24, -32, 44, -22)
+    .quadraticCurveTo(27, -18, 22, -2)
+    .quadraticCurveTo(14, -12, 4, -6)
+    .fill(0xf4faff).stroke({ width: 1.8, color: 0x7fb8d8 });
+  g.moveTo(9, -10).quadraticCurveTo(26, -27, 39, -22).stroke({ width: 2.4, color: 0xffffff, alpha: 0.95 });
+  return g;
+}
+function spawnScytheSweep(x, y, ang, reach, level) {
+  const c = new Container();
+  const rr = reach * 0.78;
+  const arc = new Graphics();
+  arc.arc(0, 0, rr, -1.05, 1.05).stroke({ width: 13, color: 0x9fe8ff, alpha: 0.45 });
+  arc.arc(0, 0, rr, -0.92, 0.92).stroke({ width: 3.5, color: 0xffffff, alpha: 0.85 });
+  c.addChild(arc);
+  const n = 3 + Math.min(2, Math.floor((level - 1) / 2));
+  for (let i = 0; i < n; i++) {
+    const b = drawScythe(new Graphics());
+    const a = -0.95 + (n === 1 ? 0 : (i / (n - 1)) * 1.9);
+    b.position.set(Math.cos(a) * rr, Math.sin(a) * rr);
+    b.rotation = a + 0.3;
+    b.scale.set(0.85);
+    c.addChild(b);
+  }
+  c.position.set(x, y);
+  c.rotation = ang;
+  playCustomFx(() => c, 0.42, (dt, f) => {
+    const k = clamp(f.life / 0.42, 0, 1);
+    c.rotation = ang - 0.85 + k * 1.7;
+    c.alpha = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88;
+    return k >= 1;
+  });
+}
+
 // ---------- 加载 pixelfx 精灵图（并行） ----------
 // 字段说明：json/fps/loop/scale 同旧；以下为可选扩展（旧 6 组不填 → 行为完全不变）：
 //   pivot: true     —— 按 json.meta.pixelfx.pivot 换算 anchor（命中点 / 脚底对齐用）
@@ -1177,6 +1294,8 @@ async function loadFX() {
     // 体型放大（0.62→0.95 / 0.66→1.0）：与 78px 高的奶龙主角同级，不再显得像小不点
     slime:      { json: 'slime',       fps: 30, loop: true,  scale: 1.0,  anchor: [0.5, 0.818], ground: true },
     bat:        { json: 'bat',         fps: 30, loop: true,  scale: 1.0,  anchor: [0.5, 0.5] },
+    // 暗影蝙蝠弹体：复用同一张 bat 精灵表，缩小并锚在脚底，避免和敌人蝙蝠同尺寸
+    batProj:    { json: 'bat',         fps: 30, loop: true,  scale: 0.32, anchor: [0.5, 0.9] },
     // —— 新增怪物（中后期出场）：幽灵（远程）/ 毒蛙（跳跃突进）/ 鬼火（高速速射）/ 水母（环形弹幕）——
     ghost:      { json: 'ghost',       fps: 30, loop: true,  scale: 1.3,  anchor: [0.5, 0.9],   ground: true },
     frog:       { json: 'frog',        fps: 30, loop: true,  scale: 1.15, anchor: [0.5, 0.909], ground: true },
@@ -1370,7 +1489,7 @@ function destroyFx(f) {
   if (f.sp) {
     try { f.sp.stop(); } catch (e) { /* ignore */ }
     if (f.sp.parent) f.sp.parent.removeChild(f.sp);
-    if (!f.sp.destroyed) f.sp.destroy();
+    if (!f.sp.destroyed) f.sp.destroy({ children: true });
   }
 }
 
@@ -2013,15 +2132,59 @@ function updateWeapons(dt) {
       // 环形武器：固定弹数，升级不再加弹（靠 levelMul 提伤）；每颗弹只命中 1 个目标（pierce 1）
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + elapsed * 0.4;
-        spawnProj(def.shape, P.x, P.y, a, def.speed || 260, dmg(), def.pierce || 1, def, range);
+        const shotDef = def.rainbow ? { ...def, tint: RAINBOW_COLORS[i % RAINBOW_COLORS.length] } : def;
+        spawnProj(def.shape, P.x, P.y, a, def.speed || 260, dmg(), def.pierce || 1, shotDef, range);
       }
       SFX.shoot2();
+    } else if (def.behavior === 'storm') {
+      // 雷云风暴：雷云在敌人上方生成，一道道锯齿雷柱从天劈下（不再从玩家向四周散弹）
+      const strikes = Math.max(1, Math.min(7, count));
+      const rr = 56 + w.level * 4;
+      for (let i = 0; i < strikes; i++) {
+        let sx, sy;
+        if (i === 0 && target) {
+          sx = target.x + rand(-16, 16); sy = target.y + rand(-16, 16);
+        } else {
+          const t = nearestEnemy(range, P.x + rand(-240, 240), P.y + rand(-240, 240));
+          if (t) { sx = t.x + rand(-28, 28); sy = t.y + rand(-28, 28); }
+          else { sx = P.x + rand(-200, 200); sy = P.y + rand(-200, 200); }
+        }
+        playSkyStrike(sx, sy, 'lightning', 0.72 + w.level * 0.04);
+        for (const e of enemies) {
+          if (e.dead) continue;
+          if (dist2(sx, sy, e.x, e.y) < rr * rr) damageEnemy(e, dmg(), sx, sy, def);
+        }
+        for (const st of structures) {
+          if (st.dead) continue;
+          if (dist2(sx, sy, st.x, st.y) < rr * rr) damageStructure(st, dmg(), sx, sy);
+        }
+      }
+      if (!reduceMotion) shake = Math.max(shake, 6);
+      SFX.explode();
     } else if (def.behavior === 'meteor') {
       // 落点范围爆炸：在射程内最近的敌人附近，或玩家周围 200px 内随机落点
       const mx = target ? target.x + rand(-20, 20) : P.x + rand(-180, 180);
       const my = target ? target.y + rand(-20, 20) : P.y + rand(-180, 180);
       const rr = 96 + w.level * 8; // IMPL-FIX-07：爆炸半径 70+6L → 96+8L（Lv1 104 → Lv6 144）
-      playFx('boom', mx, my, { scale: 1.3 * rr / 70, tint: key === 'thunder' ? 0xffe14d : 0xff7a3d });
+      // 视觉与武器名对齐：雷神之锤=云中落雷 / 星陨天降=星屑坠落 / 熔岩天罚=熔岩弹 / 流星火雨=火陨石
+      playSkyStrike(mx, my, def.impact || 'meteor', 0.85 + Math.min(0.5, w.level * 0.06));
+      playFx('boom', mx, my, { scale: 1.3 * rr / 70, tint: def.impact === 'lightning' ? 0xffe14d : 0xff7a3d });
+      if (def.impact === 'lava') {
+        // 熔岩天罚：落点残留 1.5s 熔岩巨坑（纯视觉，伤害仍由本次 AOE 一次性结算）
+        const pool = new Graphics()
+          .ellipse(0, 0, rr * 0.55, rr * 0.22).fill({ color: 0x8b1f00, alpha: 0.78 })
+          .ellipse(0, 0, rr * 0.42, rr * 0.15).fill({ color: 0xff5722, alpha: 0.72 });
+        for (let i = 0; i < 5; i++) {
+          pool.circle(rand(-rr * 0.32, rr * 0.32), rand(-rr * 0.1, rr * 0.1), rand(2, 5))
+            .fill({ color: 0xffc43d, alpha: 0.85 });
+        }
+        pool.position.set(mx, my);
+        playCustomFx(() => pool, 1.5, (dt, f) => {
+          const k = clamp(f.life / 1.5, 0, 1);
+          pool.alpha = k < 0.15 ? k / 0.15 : 1 - Math.max(0, (k - 0.65) / 0.35);
+          return k >= 1;
+        });
+      }
       if (weaponTier(def) === 4) {
         playFx('star', mx, my, { scale: 2.0 * rr / 70, tint: 0xffd54a });
         if (!reduceMotion) shake = Math.max(shake, 8);
@@ -2059,13 +2222,30 @@ function updateWeapons(dt) {
         const diff = Math.abs(((ang - aimAng + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
         if (diff < 1.1) damageStructure(st, dmg(), P.x, P.y);
       }
-      playFx('pow', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 0.85, tint: weaponTier(def) === 4 ? 0xffd54a : undefined });
-      if (weaponTier(def) === 4) playFx('star', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 1.3, tint: 0xffd54a });
+      if (key === 'scythe') {
+        // 收割镰刀：多把弯月镰刀沿弧线横扫，取代通用爪击 pow
+        spawnScytheSweep(P.x, P.y, aimAng, reach, w.level);
+        playFx('hitSpark', P.x + Math.cos(aimAng) * reach * 0.7, P.y + Math.sin(aimAng) * reach * 0.7,
+          { scale: 0.65, rot: aimAng });
+      } else {
+        playFx('pow', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 0.85, tint: weaponTier(def) === 4 ? 0xffd54a : undefined });
+        if (weaponTier(def) === 4) playFx('star', P.x + Math.cos(aimAng) * 46, P.y + Math.sin(aimAng) * 46, { scale: 1.3, tint: 0xffd54a });
+      }
       SFX.hit();
     } else if (def.behavior === 'nova') {
       // 光环：治疗 + 周身震伤；IMPL-FIX-07：半径 120+8L → 152+10L（Lv1 162 → Lv6 212）
       const rr = 152 + w.level * 10;
-      playFx('star', P.x, P.y, { scale: 1.6 * rr / 120, tint: 0xffe066 });
+      // 圣光光环：双层同心光圈向外扩散（取代星形爆点，治疗/AOE 逻辑不变）
+      const haloRing = new Graphics();
+      haloRing.arc(0, 0, rr, 0, Math.PI * 2).stroke({ width: 8, color: 0xffe066, alpha: 0.55 });
+      haloRing.arc(0, 0, rr * 0.82, 0, Math.PI * 2).stroke({ width: 3, color: 0xffffff, alpha: 0.9 });
+      haloRing.position.set(P.x, P.y);
+      playCustomFx(() => haloRing, 0.55, (dt, f) => {
+        const k = clamp(f.life / 0.55, 0, 1);
+        haloRing.alpha = 1 - k;
+        haloRing.scale.set(0.75 + k * 0.35);
+        return k >= 1;
+      });
       for (const e of enemies) {
         if (e.dead) continue;
         if (dist2(P.x, P.y, e.x, e.y) < rr * rr) damageEnemy(e, dmg(), P.x, P.y, def);
@@ -2097,7 +2277,9 @@ function nearestEnemy(maxR = Infinity, fromX = P.x, fromY = P.y) {
 // ---------- 投射物外观：pixelfx 弹体动画 ----------
 // 这 6 种形状的弹体换成 pixelfx 精灵动画（朝右绘制）；不在表内的形状继续走 entities.js 的 Graphics 手绘。
 // 注意：动画弹体带 _fxAnim / _fxBaseScale 标记，spawnProj 里跳过 tint、旋转与旋转动画（不破坏已烘焙色板）。
-const SHAPE_FX = { fire: 'fireball', ice: 'iceLance', dart: 'energyDisc', coin: 'coinSpin', orb: 'arcaneOrb', claw: 'clawSwipe' };
+const SHAPE_FX = { fire: 'fireball', ice: 'iceLance', coin: 'coinSpin', orb: 'arcaneOrb', claw: 'clawSwipe', bat: 'batProj' };
+// 彩虹泡泡：七色弹幕按顺序循环上色（只改弹体 tint，不变更伤害/穿透/定价）
+const RAINBOW_COLORS = [0xff5b6e, 0xffa63d, 0xffe14d, 0x7ede7e, 0x5fc8ff, 0x8b7dff, 0xe77dff];
 function makeProjectileSprite(kind) {
   const fxKey = SHAPE_FX[kind];
   const d = fxKey ? fxTextures[fxKey] : null;
@@ -2124,13 +2306,14 @@ function spawnProj(kind, x, y, ang, speed, dmg, pierce = 1, def, range = 480) {
   const sp = makeProjectileSprite(kind);
   sp.position.set(x, y);
   // pixelfx 弹体素材本身就是朝右绘制 → rotation 直接用飞行角；手绘 spike/needle/bone 是竖直绘制才补 π/2
-  sp.rotation = sp._fxAnim ? ang : ang + (kind === 'spike' || kind === 'needle' || kind === 'bone' ? Math.PI / 2 : 0);
+  sp.rotation = sp._fxAnim ? ang : ang + (kind === 'spike' || kind === 'needle' || kind === 'bone' || kind === 'javelin' ? Math.PI / 2 : 0);
   // 用类别/形状色调区分投射物（包子/爱心保持原色；火焰弹默认原色，奶霸龙焰可染色）
   // pixelfx 弹体色板已烘焙在素材里 → 不再 tint（否则整体被染成单色）
   if (!sp._fxAnim && kind !== 'bun' && kind !== 'heart') {
     const tint = def?.tint || projColor(kind);
     // 已自带配色的形状不覆盖，仅对纯白系（以及需要染色的火焰弹）上色
-    if (kind === 'needle' || kind === 'bone' || kind === 'dart' || kind === 'claw' || kind === 'feather' || (kind === 'fire' && def?.tint != null)) sp.tint = tint;
+    if (kind === 'needle' || kind === 'bone' || kind === 'dart' || kind === 'claw' || kind === 'feather'
+      || ((kind === 'fire' || kind === 'bubble') && def?.tint != null)) sp.tint = tint;
   }
   entityLayer.addChild(sp);
   // 传说弹体：金色双层光环 + 更大体积 + 闪电链，视觉与实战都明显强于普通弹
@@ -2144,6 +2327,17 @@ function spawnProj(kind, x, y, ang, speed, dmg, pierce = 1, def, range = 480) {
     entityLayer.addChild(aura);
     sp.scale.set(sp._fxAnim ? sp._fxBaseScale * 1.4 : 1.4);
   }
+  // 银河漩涡：星系法球外圈星环（细环 + 四颗小星），复用 aura 通道随弹体移动/旋转
+  if (!legendary && def?.galaxy) {
+    aura = new Graphics();
+    aura.circle(0, 0, 15).stroke({ width: 1.2, color: 0x9db8ff, alpha: 0.55 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      aura.circle(Math.cos(a) * 15, Math.sin(a) * 15, 1.8).fill(0xfff3b0);
+    }
+    aura.position.set(x, y);
+    entityLayer.addChild(aura);
+  }
   const proj = {
     sp, aura, legendary, x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
     dmg, pierce, basePierce, life: 2.8, hit: new Set(), kind, speed, def,
@@ -2153,8 +2347,8 @@ function spawnProj(kind, x, y, ang, speed, dmg, pierce = 1, def, range = 480) {
     target: null, rf: 0,
   };
   projectiles.push(proj);
-  // 金币自带 coin-spin 动画 → 不再叠 onRender 自转（其余 bun/star 手绘弹仍保持原自转）
-  if (!sp._fxAnim && (kind === 'bun' || kind === 'coin' || kind === 'star')) { sp.rotation = 0; sp.onRender = () => { sp.rotation += 0.22; }; }
+  // 金币自带 coin-spin 动画 → 不再叠 onRender 自转（其余 bun/star/petal 手绘弹仍保持原自转）
+  if (!sp._fxAnim && (kind === 'bun' || kind === 'star' || kind === 'petal')) { sp.rotation = 0; sp.onRender = () => { sp.rotation += 0.22; }; }
   return proj;
 }
 
@@ -2594,6 +2788,23 @@ function damageEnemy(e, dmg, hx, hy, def = null) {
       if (dd < nd) { nd = dd; near = o; }
     }
     if (near) {
+      // 闪电链视觉：锯齿电弧从命中点跳向目标（伤害与原先一致，仅补连线）
+      const dxArc = near.x - e.x, dyArc = near.y - e.y;
+      const lenArc = Math.sqrt(dxArc * dxArc + dyArc * dyArc) || 1;
+      const nxArc = -dyArc / lenArc, nyArc = dxArc / lenArc;
+      const ptsArc = [[e.x, e.y]];
+      for (let s = 1; s < 5; s++) {
+        const t = s / 5, jitter = (s % 2 ? 1 : -1) * Math.min(14, lenArc * 0.18);
+        ptsArc.push([e.x + dxArc * t + nxArc * jitter, e.y + dyArc * t + nyArc * jitter]);
+      }
+      ptsArc.push([near.x, near.y]);
+      const arcG = new Graphics();
+      strokePolyline(arcG, ptsArc, 5, 0x7f6cff, 0.35);
+      strokePolyline(arcG, ptsArc, 2.2, 0xffe14d, 0.95);
+      playCustomFx(() => arcG, 0.18, (dt, f) => {
+        arcG.alpha = 1 - clamp(f.life / 0.18, 0, 1);
+        return f.life >= 0.18;
+      });
       near._chained = true;
       damageEnemy(near, dmg * 0.55, e.x, e.y, null);
       near._chained = false;
@@ -2681,8 +2892,8 @@ function updateProjectiles(dt) {
         const diff = ((desired - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         cur += clamp(diff, -p.homing * dt, p.homing * dt);
         p.vx = Math.cos(cur) * p.speed; p.vy = Math.sin(cur) * p.speed;
-        // pixelfx 弹体朝右绘制，直接用航向角；手绘弹（竖直绘制）才补 π/2
-        p.sp.rotation = p.sp._fxAnim ? cur : cur + Math.PI / 2;
+        // 与 spawnProj 同一套规则：仅竖绘的 spike/needle/bone/javelin 补 π/2；爱心/光灵等横绘弹保持航向角
+        p.sp.rotation = p.sp._fxAnim ? cur : cur + (p.kind === 'spike' || p.kind === 'needle' || p.kind === 'bone' || p.kind === 'javelin' ? Math.PI / 2 : 0);
       }
     }
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -3022,6 +3233,7 @@ function updateEffects(dt) {
   for (let i = effects.length - 1; i >= 0; i--) {
     const f = effects[i];
     f.life += dt;
+    if (!f.done && f.tick && f.tick(dt, f) === true) f.done = true;
     if (f.done || f.life >= f.ttl) {
       destroyFx(f);
       effects.splice(i, 1);

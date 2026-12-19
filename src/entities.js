@@ -349,6 +349,7 @@ const PROJ_COLORS = {
   orb: 0xb79bff, fire: 0xff7a3d, ice: 0x9fe8ff, bolt: 0xffe14d,
   leaf: 0x8fe06f, star: 0xffe066, bone: 0xf0e6d2, coin: 0xffd700,
   moon: 0xc9d4ff, claw: 0xff6b8a, feather: 0xfff2c8, wave: 0x7ee0ff,
+  javelin: 0xffd166, fairy: 0xa8f0ff, scythe: 0xe8f2ff,
 };
 export function projColor(kind) { return PROJ_COLORS[kind] ?? 0xffffff; }
 
@@ -372,9 +373,21 @@ export function makeProjectile(kind) {
   } else if (kind === 'bullet' || kind === 'needle') {
     g.roundRect(-3.5, -11, 7, 19, 3.5).fill(PROJ_COLORS[kind]).stroke({ width: 1.2, color: 0x8a6a00 });
     g.circle(0, -10, 3.2).fill(0xffffff);
-  } else if (kind === 'wind' || kind === 'wave') {
-    g.moveTo(-10, 6).quadraticCurveTo(0, -12, 10, 6).quadraticCurveTo(0, -3, -10, 6).fill(PROJ_COLORS[kind]);
-  } else if (kind === 'dart' || kind === 'claw') {
+  } else if (kind === 'wind') {
+    // 御风刃：带风纹的锐刃（横向朝右，环形发射时随航向旋转）
+    g.poly([-9, -3, 2, -7, 11, 0, 2, 7, -9, 3]).fill(PROJ_COLORS[kind]).stroke({ width: 1.2, color: 0xffffff, alpha: 0.85 });
+    g.moveTo(-5, 0).quadraticCurveTo(1, -3, 7, 0).stroke({ width: 1, color: 0xffffff, alpha: 0.6 });
+  } else if (kind === 'wave') {
+    // 潮汐波纹 / 灭世海啸：2–3 层同心弧波纹（横向朝前）
+    for (let i = 0; i < 3; i++) {
+      g.arc(0, 0, 6 + i * 4, -0.95, 0.95).stroke({ width: 2.4 - i * 0.5, color: PROJ_COLORS[kind], alpha: 0.95 - i * 0.22 });
+    }
+  } else if (kind === 'dart') {
+    // 回旋飞镖：横向 V 形双翼，尖角朝右，中心铆钉（不补 π/2）
+    g.poly([-10, -9, -2, -3, 11, 0, -2, 3, -10, 9, -5, 0])
+      .fill(PROJ_COLORS[kind]).stroke({ width: 1.4, color: 0xffffff, alpha: 0.9 });
+    g.circle(-2, 0, 2).fill(0xffffff);
+  } else if (kind === 'claw') {
     g.poly([0, -12, 6, 0, 0, 12, -6, 0]).fill(PROJ_COLORS[kind]).stroke({ width: 1.2, color: 0xffffff });
     g.circle(0, 0, 2).fill(0xffffff);
   } else if (kind === 'orb' || kind === 'moon') {
@@ -389,9 +402,83 @@ export function makeProjectile(kind) {
     g.moveTo(0, -9).lineTo(0, 9).stroke({ width: 1.2, color: 0xffffff });
   } else if (kind === 'bolt') {
     g.poly([2, -12, -5, -1, 0, -1, -3, 12, 7, -2, 1, -2]).fill(PROJ_COLORS[kind]).stroke({ width: 1, color: 0xffffff });
-  } else if (kind === 'leaf' || kind === 'feather') {
-    g.ellipse(0, 0, 5, 10).fill(PROJ_COLORS[kind]).stroke({ width: 1, color: 0xffffff });
-    g.moveTo(0, -9).lineTo(0, 9).stroke({ width: 1, color: 0xffffff, alpha: 0.6 });
+  } else if (kind === 'javelin') {
+    // 雷霆标枪：竖直长矛（矛头朝上），飞行时补 π/2 对准前进方向
+    g.roundRect(-1.8, -4, 3.6, 20, 1.5).fill(0xb8894e).stroke({ width: 1, color: 0x6d4a24 });
+    g.poly([0, -15, 5, -3, 0, -6, -5, -3]).fill(0xffd166).stroke({ width: 1.2, color: 0xffffff });
+    g.moveTo(-6, 12).lineTo(0, 15).lineTo(6, 12).stroke({ width: 1.6, color: 0x9fe8ff });
+  } else if (kind === 'fairy') {
+    // 花仙光灵：发光球体 + 两片半透明翅膀（追踪飞行，无需方向）
+    g.ellipse(-7, -1, 6, 9).fill({ color: 0xd8f4ff, alpha: 0.75 }).stroke({ width: 1, color: 0xffffff, alpha: 0.8 });
+    g.ellipse(7, -1, 6, 9).fill({ color: 0xd8f4ff, alpha: 0.75 }).stroke({ width: 1, color: 0xffffff, alpha: 0.8 });
+    g.circle(0, 2, 5.5).fill(0xa8f0ff).stroke({ width: 1.2, color: 0xffffff });
+    g.circle(-1.8, 0.5, 1.4).fill(0xffffff);
+  } else if (kind === 'scythe') {
+    // 收割镰刀（备用弹体形状，近战横扫由 game.js 的 spawnScytheSweep 绘制）
+    g.moveTo(-16, 10).lineTo(6, -3).stroke({ width: 3.5, color: 0x7a4a22 });
+    g.moveTo(3, -5).quadraticCurveTo(20, -26, 34, -18).quadraticCurveTo(21, -14, 17, -1)
+      .quadraticCurveTo(11, -9, 3, -5).fill(0xe8f2ff).stroke({ width: 1.3, color: 0x9fb6c9 });
+  } else if (kind === 'leaf') {
+    // 荆棘叶刃：横向椭圆叶 + 中脉与侧脉
+    g.ellipse(0, 0, 10, 5).fill(PROJ_COLORS[kind]).stroke({ width: 1, color: 0xffffff });
+    g.moveTo(-9, 0).lineTo(9, 0).stroke({ width: 1, color: 0xffffff, alpha: 0.6 });
+    for (let i = -1; i <= 1; i++) {
+      g.moveTo(i * 4, 0).lineTo(i * 4 + 3, -3).stroke({ width: 0.8, color: 0xffffff, alpha: 0.35 });
+      g.moveTo(i * 4, 0).lineTo(i * 4 + 3, 3).stroke({ width: 0.8, color: 0xffffff, alpha: 0.35 });
+    }
+  } else if (kind === 'feather') {
+    // 羽刃风暴 / 涅槃圣羽：羽轴 + 倒钩（横向朝右，飞行时不补 π/2）
+    g.moveTo(-11, 0).lineTo(11, 0).stroke({ width: 1.6, color: 0xffffff, alpha: 0.9 });
+    for (let i = 0; i < 6; i++) {
+      const x = -9 + i * 3.4;
+      g.moveTo(x, 0).lineTo(x - 3, -4.5).stroke({ width: 1.4, color: PROJ_COLORS[kind], alpha: 0.9 });
+      g.moveTo(x, 0).lineTo(x - 3, 4.5).stroke({ width: 1.4, color: PROJ_COLORS[kind], alpha: 0.9 });
+    }
+  } else if (kind === 'petal') {
+    // 樱花飞舞：粉色五瓣花（自转由 spawnProj 的 onRender 驱动）
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5;
+      g.ellipse(Math.cos(a) * 6, Math.sin(a) * 6, 4.4, 6)
+        .fill({ color: 0xff9ec4, alpha: 0.95 }).stroke({ width: 1, color: 0xff5c9d });
+    }
+    g.circle(0, 0, 2.6).fill(0xffe14d);
+  } else if (kind === 'hammer') {
+    // 流星锤：横向重锤（木柄 + 金属锤头）
+    g.roundRect(-13, -2, 19, 4, 2).fill(0x7a4a22).stroke({ width: 1, color: 0x5a3215 });
+    g.roundRect(4, -10, 13, 20, 3).fill(0xb9c6d6).stroke({ width: 2, color: 0x6c7b8f });
+    g.roundRect(4, -10, 4, 20, 2).fill(0x8b98a8);
+    g.moveTo(17, -7).lineTo(17, 7).stroke({ width: 2, color: 0xffffff, alpha: 0.8 });
+  } else if (kind === 'axe') {
+    // 龙神裂天斧：横向巨斧（木柄 + 弯月斧刃）
+    g.roundRect(-14, -2, 22, 4, 2).fill(0x7a4a22).stroke({ width: 1, color: 0x5a3215 });
+    g.moveTo(3, -12).quadraticCurveTo(16, -6, 15, 0)
+      .quadraticCurveTo(16, 6, 3, 12).quadraticCurveTo(9, 0, 3, -12)
+      .fill(0xd9e4f0).stroke({ width: 1.6, color: 0x7b8ca3 });
+    g.moveTo(6, -8).quadraticCurveTo(12, -4, 12, 0).stroke({ width: 2, color: 0xffffff, alpha: 0.8 });
+  } else if (kind === 'kirin') {
+    // 星界麒麟：横向麒麟首 + 独角 + 圣火鬃毛
+    g.poly([-12, -6, 2, -8, 12, 0, 2, 8, -12, 6]).fill(0xfff3d0).stroke({ width: 1.6, color: 0xd9a441 });
+    g.poly([-3, -7, 5, -20, 8, -6]).fill(0xffe066).stroke({ width: 1.2, color: 0xffffff });
+    for (let i = 0; i < 4; i++) {
+      g.moveTo(-10 + i * 3, -6).lineTo(-14 + i * 3, -12 - i).stroke({ width: 2.4, color: 0xff9f43, alpha: 0.85 });
+      g.moveTo(-10 + i * 3, 6).lineTo(-14 + i * 3, 12 + i).stroke({ width: 2.4, color: 0xff9f43, alpha: 0.85 });
+    }
+    g.circle(4, -2, 1.6).fill(0x3b2a1a);
+  } else if (kind === 'dragonfire') {
+    // 龙息重炮：火球 + 双龙角 + 鳞纹（横向朝右）
+    g.circle(0, 0, 9).fill({ color: 0xff5722, alpha: 0.9 }).stroke({ width: 1.5, color: 0x8b1f00 });
+    g.circle(-2, -2, 5).fill(0xffb03a);
+    g.circle(-3, -3, 2.2).fill(0xfff3c4);
+    g.poly([1, -7, 12, -10, 6, -2]).fill(0xffd166).stroke({ width: 1, color: 0xffffff });
+    g.poly([1, 7, 12, 10, 6, 2]).fill(0xffd166).stroke({ width: 1, color: 0xffffff });
+    g.moveTo(-5, 5).lineTo(0, 7).stroke({ width: 1, color: 0xffc43d, alpha: 0.8 });
+  } else if (kind === 'droneNeedle') {
+    // 机械蜂群：横向细针 + 半透明蜂翼 + 金色蜂纹
+    g.roundRect(-10, -1.6, 18, 3.2, 1.6).fill(0xe8eef5).stroke({ width: 1, color: 0x8a6a00 });
+    g.poly([8, -3.2, 14, 0, 8, 3.2]).fill(0xffe066);
+    g.ellipse(-3, -5, 5, 2.3).fill({ color: 0xd8f4ff, alpha: 0.75 }).stroke({ width: 1, color: 0xffffff, alpha: 0.8 });
+    g.ellipse(-3, 5, 5, 2.3).fill({ color: 0xd8f4ff, alpha: 0.75 }).stroke({ width: 1, color: 0xffffff, alpha: 0.8 });
+    g.roundRect(-8, -2, 3, 4, 1).fill(0xffd166);
   } else if (kind === 'star') {
     const pts = [];
     for (let i = 0; i < 10; i++) {
