@@ -92,7 +92,7 @@ export const CHARACTERS = [
     weapon: 'crown', size: 1.2,
   },
   {
-    id: 'phoenix', label: '奶凤', name: '奶凤', emoji: '🕊️',
+    id: 'phoenix', label: '奶凰', name: '奶凰', emoji: '🕊️',
     tagline: '奶氏家族主母 · 为寻宝物迷失在怪物深渊',
     skillName: '涅槃圣光', skillDesc: '被动「圣辉」：所受伤害额外 -20%；每 8 秒展开圣光羽翼，回复 12% 最大生命并震伤 220 半径敌人；生命首次低于 25% 时涅槃重生（回满 + 3 秒无敌，每局 1 次）',
     perk: 'phoenix', accent: '#ffe9a8', boss: true, unlock: 'phoenix',

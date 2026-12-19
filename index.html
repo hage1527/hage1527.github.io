@@ -1171,11 +1171,11 @@
         <aside class="menu-side menu-left">
           <h3>📖 剧情与玩法</h3>
           <p class="desc">
-            奶氏家族主母<b>奶凤</b>为寻找失落的宝物，迷失在怪物深渊；<br>
+            奶氏家族主母<b>奶凰</b>为寻找失落的宝物，迷失在怪物深渊；<br>
             掌门人<b>奶霸</b>孤身前去营救，却一去不复返……<br>
-            从 12 只奶龙 + 4 位伙伴中挑一只，给它起名字，杀进深渊！<br>
+            从 12 只奶龙 + 4 位伙伴中挑一只，杀进深渊！<br>
             <b>任一奶龙通关有限模式</b> → 解锁掌门人<b>奶霸</b>；<br>
-            <b>奶霸通关</b> → 解锁主母<b>奶凤</b>，并触发<b>奶氏家族团圆</b>！<br>
+            <b>奶霸通关</b> → 解锁主母<b>奶凰</b>，并触发<b>奶氏家族团圆</b>！<br>
             <b>移动</b>躲避、<b>自动攻击</b>清怪、吃掉落物<b>升级</b>，每波结束进<b>商店</b>买武器/凑羁绊。<br>
             大关卡有<b>三款小 Boss</b>，终极 Boss 是 <b>☠ 死神</b>。
           </p>
@@ -1290,7 +1290,7 @@
   <div id="select" class="overlay">
     <div class="panel">
       <h2>选择你的奶龙</h2>
-      <div class="sel-sub">每个角色都有专属造型与特色技能 · 选好后可以给它起个名字 <span style="color:#7ee0ff">（16 只：12 奶龙 + 4 伙伴；奶霸 / 奶凤通关有限模式解锁）</span></div>
+      <div class="sel-sub">每个角色都有专属造型与特色技能 <span style="color:#7ee0ff">（16 只：12 奶龙 + 4 伙伴；奶霸 / 奶凰通关有限模式解锁）</span></div>
       <div class="sel-body">
         <div class="sel-detail">
           <img id="sel-hero-img" class="sel-hero-img" alt="奶龙">
@@ -1305,7 +1305,7 @@
         <div class="sel-right">
           <div id="char-grid" class="char-grid"></div>
           <div class="sel-form">
-            <label for="hero-name-input">给它起个名字：</label>
+            <label for="hero-name-input">角色名字：</label>
             <input id="hero-name-input" maxlength="10" autocomplete="off" placeholder="奶龙">
             <button class="btn" id="btn-start">开始冒险 ▶</button>
           </div>
@@ -1384,12 +1384,12 @@
     </div>
   </div>
 
-  <!-- 奶氏家族团圆动画（奶霸通关有限模式后播放）：奶霸 + 奶凤 + 全部 10 只小奶龙 -->
+  <!-- 奶氏家族团圆动画（奶霸通关有限模式后播放）：奶霸 + 奶凰 + 全部 10 只小奶龙 -->
   <div id="reunion">
     <div class="ru-stage">
       <div class="ru-glow"></div>
       <img class="ru-actor ru-boss" src="./assets/characters/boss.png" alt="奶霸">
-      <img class="ru-actor ru-phoenix" src="./assets/characters/phoenix.png" alt="奶凤">
+      <img class="ru-actor ru-phoenix" src="./assets/characters/phoenix.png" alt="奶凰">
       <!-- 后排 5 只 -->
       <img class="ru-kid" style="--dx:-240px;--yb:35%;--d:.00s" src="./assets/characters/eat.png" alt="">
       <img class="ru-kid" style="--dx:-120px;--yb:36%;--d:.10s" src="./assets/characters/thanks.png" alt="">
@@ -1405,7 +1405,7 @@
       <div class="ru-heart">💖</div>
       <div class="ru-text">
         <div class="ru-title">奶氏家族 · 团圆</div>
-        <div class="ru-sub">奶霸救回了迷失在怪物深渊的主母奶凤，十只小奶龙欢呼雀跃，奶氏家族终于团聚！</div>
+        <div class="ru-sub">奶霸救回了迷失在怪物深渊的主母奶凰，十只小奶龙欢呼雀跃，奶氏家族终于团聚！</div>
         <button class="btn ru-btn" id="btn-reunion-continue" type="button">继续 ▶</button>
       </div>
     </div>

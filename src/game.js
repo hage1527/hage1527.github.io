@@ -117,7 +117,7 @@ const WEAPONS = {
   galaxy:   { name: '银河漩涡', desc: '追踪的星系法球', icon: '🌌', baseCd: 1.0, dmg: 15, cat: 'unique', shape: 'orb', behavior: 'aim', count: 3, homing: 1.8, galaxy: true, tier: 2 },
   // 初始武器「奶霸之冠」：专属环形爆发星刃（8 枚星刃、穿透 2、DPS≈53），不再和圣光光环一样是 nova 治疗
   crown:    { name: '奶霸之冠', desc: '向四周爆发八枚星刃（穿透 2）', icon: '👑', baseCd: 3.0, dmg: 20, cat: 'unique', shape: 'star', behavior: 'ring', count: 8, pierce: 2, speed: 250, range: 380, tier: 3 },
-  // 初始武器「涅槃圣羽」：奶凤专属，放射 10 枚圣光羽刃（穿透 2、带灼烧），与奶霸王冠区分
+  // 初始武器「涅槃圣羽」：奶凰专属，放射 10 枚圣光羽刃（穿透 2、带灼烧），与奶霸王冠区分
   phoenixWing: { name: '涅槃圣羽', desc: '放射十枚圣光羽刃（穿透 2 · 灼烧）', icon: '🕊️', baseCd: 2.6, dmg: 18, cat: 'unique', shape: 'feather', behavior: 'ring', count: 10, pierce: 2, burn: true, speed: 265, range: 400, tier: 3 },
   // —— 传说武器（tier 4，第 4 波结束后的商店解锁；武器栏满时可替换掉级别更低的武器）——
   // 传说 invested：金色光环弹体 + 命中爆闪 + 闪电链；每持有一把全武器伤害 +18%、暴击 +5%（最多 3 把）
@@ -148,20 +148,23 @@ function weaponDps(def) {
   const cd = def.baseCd || (def.behavior === 'orbit' ? 0.45 : 1);
   return def.dmg * count / cd;
 }
-// ---------- 商店定价（IMPL-FIX-04：随波次 + 主角等级上涨） ----------
-// 波次系数 = 1 + 0.16*(wave-1)；等级系数 = 1 + 0.12*(level-1)（Lv.15 约 2.68×，配合第 10 波波次系数 2.44 ≈ 6.5×）
-// 新武器价 = round((20 + DPS*0.55) * 波次系数 * 等级系数)
-// 同名合成副本价 = 新武器价(wave, 当前等级 L) * (1 + 0.30*(L-1))，即 weaponPrice(key, wave, L)
+// ---------- 商店定价（随波次 + 主角等级上涨；中后期曲线已调缓，传说武器可升满） ----------
+// 波次系数 = 1 + 0.08*(wave-1)；等级系数 = 1 + 0.05*(level-1)（Lv.15 约 1.70×，配合第 10 波波次系数 1.72 ≈ 2.9×）
+// 新武器价 = round((20 + DPS*系数) * 波次系数 * 等级系数)：普通/稀有/史诗系数 0.55，传说武器 0.26（高 DPS 不再线性抬价）
+// 同名合成副本价 = 新武器价(wave, 当前等级 L) * (1 + 0.10*(L-1))（Lv5→6 为 1.40×，满级累计约 7.5 倍新武器价）
 // 强化补给价 = round(basePrice * 波次系数 * 等级系数)；刷新费 = round((5 + 2*wave) * 等级系数 * 1.5^已刷次数)
-const LEVEL_PRICE_K = 0.12;
-const MERGE_PRICE_K = 0.30;
-const wavePriceMul = (waveNum = wave) => 1 + Math.max(0, waveNum - 1) * 0.16;
+const LEVEL_PRICE_K = 0.05;
+const WAVE_PRICE_K = 0.08;
+const MERGE_PRICE_K = 0.10;
+const LEGEND_PRICE_K = 0.26;
+const wavePriceMul = (waveNum = wave) => 1 + Math.max(0, waveNum - 1) * WAVE_PRICE_K;
 const levelPriceMul = (level = P.level) => 1 + Math.max(0, level - 1) * LEVEL_PRICE_K;
 function weaponPrice(key, waveNum = wave, level = 1, playerLevel = P.level) {
   const def = WEAPONS[key];
   if (!def) return 0;
   const wp = (waveNum == null ? wave : waveNum);
-  const base = 20 + weaponDps(def) * 0.55;
+  const dpsK = weaponTier(def) === 4 ? LEGEND_PRICE_K : 0.55;
+  const base = 20 + weaponDps(def) * dpsK;
   return Math.round(base * wavePriceMul(wp) * levelPriceMul(playerLevel) * (1 + MERGE_PRICE_K * Math.max(0, level - 1)));
 }
 const shopRefreshBaseCost = (waveNum = wave) => Math.round((5 + 2 * waveNum) * levelPriceMul(P.level));
@@ -612,11 +615,11 @@ const LS_CHAR = 'nailong_lastChar';
 const LS_MODE = 'nailong_mode';
 const LS_UNLOCK = 'nailong_unlocked'; // 解锁存档：{"boss":true,"phoenix":true}
 let bestWave = 1;
-// 剧情解锁：任一奶龙通关有限模式 → 解锁奶霸；奶霸通关 → 解锁奶凤（并播放团圆动画）
+// 剧情解锁：任一奶龙通关有限模式 → 解锁奶霸；奶霸通关 → 解锁奶凰（并播放团圆动画）
 let unlocked = { boss: false, phoenix: false };
 const UNLOCK_HINT = {
   boss: '🔒 尚未解锁 —— 使用任一奶龙通关「有限 20 波」模式后解锁（掌门人奶霸将踏入深渊营救主母）',
-  phoenix: '🔒 尚未解锁 —— 使用奶霸通关「有限 20 波」模式后解锁（救回迷失在怪物深渊的主母奶凤）',
+  phoenix: '🔒 尚未解锁 —— 使用奶霸通关「有限 20 波」模式后解锁（救回迷失在怪物深渊的主母奶凰）',
 };
 const isCharLocked = (c) => !!(c && c.unlock && !unlocked[c.unlock]);
 
@@ -1520,7 +1523,7 @@ function loadSave() {
   try {
     const b = +localStorage.getItem(LS_BEST);
     if (Number.isFinite(b) && b > bestWave) bestWave = b;
-    // 解锁存档：奶霸 / 奶凤
+    // 解锁存档：奶霸 / 奶凰
     const u = JSON.parse(localStorage.getItem(LS_UNLOCK) || 'null');
     if (u && typeof u === 'object') unlocked = { boss: !!u.boss, phoenix: !!u.phoenix };
     const cid = localStorage.getItem(LS_CHAR);
@@ -2187,7 +2190,7 @@ function updatePerks(dt) {
       SFX.shoot();
     }
   }
-  // 奶凤：涅槃圣光（特殊款，与奶霸同级）
+  // 奶凰：涅槃圣光（特殊款，与奶霸同级）
   //   被动「圣辉」：所受伤害额外 -20%（见 hurtPlayer）
   //   主动：每 8 秒展开圣光羽翼，回复 12% 最大生命 + 震伤 220 半径敌人 + 4 枚追踪圣羽
   //   涅槃：生命首次低于 25% 时回满 + 3 秒无敌（每局 1 次）
@@ -3252,7 +3255,7 @@ function killEnemy(e) {
     if (gameMode === 'limited' && e.type === 'reaper' && wave >= LIMITED_WAVES) {
       runComplete = true;
       state = 'victory'; // 立刻冻结战斗，避免出现「已通关还被打死」
-      handleLimitedVictory(); // 解锁新角色（奶霸 / 奶凤）并决定是否播放团圆动画
+      handleLimitedVictory(); // 解锁新角色（奶霸 / 奶凰）并决定是否播放团圆动画
       if (reunionPending) setTimeout(showReunion, 500);
       else setTimeout(showVictoryPanel, 500);
     }
@@ -4049,7 +4052,7 @@ function flashHurt() {
 }
 function hurtPlayer(dmg) {
   if (P.god || perkState.sleepActive > 0) return;
-  // 护甲：百分比减伤 armor / (armor + 40)；奶霸「龙威」-25%、奶凤「圣辉」-20%、郊游「好心情」-12%
+  // 护甲：百分比减伤 armor / (armor + 40)；奶霸「龙威」-25%、奶凰「圣辉」-20%、郊游「好心情」-12%
   const armor = armorTotal();
   let real = Math.max(1, dmg * (1 - armor / (armor + 40)));
   if (selectedChar.perk === 'titan') real = Math.max(1, real * 0.75);
@@ -4802,14 +4805,14 @@ function showGameOverPanel(reason = '') {
 // ---------- 有限模式通关：解锁新角色 + 奶氏家族团圆动画 ----------
 let reunionPending = false; // 奶霸通关：先播团圆动画，结束后再显示通关面板
 let victoryUnlockMsg = '';  // 本次通关的解锁提示（写入 #vic-unlock）
-// 任一奶龙通关有限模式 → 解锁奶霸；奶霸通关 → 解锁奶凤（并触发团圆动画）
+// 任一奶龙通关有限模式 → 解锁奶霸；奶霸通关 → 解锁奶凰（并触发团圆动画）
 function handleLimitedVictory() {
   const id = selectedChar.id;
   victoryUnlockMsg = '';
   reunionPending = false;
   if (id === 'boss') {
     const isNew = unlockChar('phoenix');
-    victoryUnlockMsg = isNew ? '🔓 解锁新角色：<b>奶凤</b>（奶氏家族主母）' : '💞 奶氏家族已团圆 · <b>奶凤</b> 已可使用';
+    victoryUnlockMsg = isNew ? '🔓 解锁新角色：<b>奶凰</b>（奶氏家族主母）' : '💞 奶氏家族已团圆 · <b>奶凰</b> 已可使用';
     reunionPending = true;
   } else if (id !== 'phoenix') {
     if (unlockChar('boss')) victoryUnlockMsg = '🔓 解锁新角色：<b>奶霸</b>（奶氏家族掌门人）';
