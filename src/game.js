@@ -4,7 +4,7 @@ import {
   Application, Container, Graphics, Text, Rectangle,
   Assets, AnimatedSprite, Texture
 } from 'pixi.js';
-import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, BOSS_TYPES, MINI_BOSSES, GRAND_BOSSES, makeStructure, makeGiftBox, makeObstacle, makeEnemyShot, makeLandmark } from './entities.js?v=20261219';
+import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, BOSS_TYPES, MINI_BOSSES, GRAND_BOSSES, makeStructure, makeGiftBox, makeMonsterChest, makeObstacle, makeEnemyShot, makeLandmark } from './entities.js?v=20261219';
 import { SFX, startBGM, stopBGM } from './audio.js?v=20261219';
 import { CHARACTERS, getCharacter } from './characters.js?v=20261219';
 import { POEMS, makeQuiz, normalizeLine } from './poems.js?v=20261219';
@@ -500,6 +500,74 @@ const GIFT_TABLE = [
   { kind: 'rage', weight: 15, icon: '⚡', name: '狂暴' },
 ];
 let giftStats = { spawned: 0, picked: 0, coin: 0, heal: 0, xp: 0, rage: 0, coinTotal: 0, xpTotal: 0 };
+
+// ---------- 怪物宝箱（击杀小 Boss 掉落 → 打开后武器升级抽奖动画） ----------
+const CHEST_PICKUP_R = 46, CHEST_MAGNET_R = 96, CHEST_LIFE = 60;
+const CHEST_GRACE = 8; // 小 Boss 死亡后最多等玩家 8 秒开宝箱，再结束本波进商店
+let chestGrace = 0;
+let chestOpen = false;      // 抽奖面板是否打开（打开时 state = 'chest'，战斗冻结）
+let chestResult = null;     // 本次抽奖结果 { key, name, icon, before, after, rolled, gained, capped, jackpot }
+let chestRollTimer = null;  // 滚动动画定时器
+
+// ---------- 小怪极小概率掉落的特殊技能 ----------
+const POWER_DROP_CHANCE = 0.008;        // 普通小怪 0.8%
+const POWER_DROP_CHANCE_ELITE = 0.025;  // 精英小怪 2.5%（Boss / 小 Boss 不掉落）
+const POWER_PICKUP_R = 30, POWER_MAGNET_R = 60, POWER_LIFE = 14;
+const POWER_TABLE = [
+  { kind: 'magnet', weight: 40, icon: '🌟', name: '吸星大法', desc: '5 秒内吸取全场经验球' },
+  { kind: 'clear',  weight: 30, icon: '💥', name: '清屏一击', desc: '清除全场小怪与敌方弹幕' },
+  { kind: 'shield', weight: 30, icon: '🛡️', name: '龙神庇护', desc: '5 秒无敌' },
+];
+let magnetT = 0; // 全场经验吸取剩余时间
+let powerStats = { dropped: 0, magnet: 0, clear: 0, shield: 0 };
+function rollPowerKind() {
+  const total = POWER_TABLE.reduce((s, t) => s + t.weight, 0);
+  let r = Math.random() * total;
+  for (const t of POWER_TABLE) { if ((r -= t.weight) < 0) return t.kind; }
+  return 'magnet';
+}
+function spawnPower(kind, x, y) {
+  const pk = POWER_TABLE.some(t => t.kind === kind) ? kind : rollPowerKind();
+  const tint = pk === 'magnet' ? 0x7ee0ff : pk === 'clear' ? 0xff7a5c : 0xffe066;
+  const fx = playFx('star', x, y, { scale: 0.85, tint, tracked: false, loop: true });
+  if (!fx) return null;
+  powerStats.dropped++;
+  pickups.push({ kind: 'power', powerKind: pk, x, y, sp: fx.sp, fx, t: 0, phase: rand(0, Math.PI * 2), picked: false });
+  return pk;
+}
+function applyPowerUp(p) {
+  const pk = p.powerKind;
+  powerStats[pk] = (powerStats[pk] || 0) + 1;
+  if (pk === 'magnet') {
+    magnetT = 5; // 5 秒内吸取全场经验球（updateOrbs 里全局磁吸）
+    showBanner('🌟 吸星大法！5 秒吸取全场经验');
+    spawnDmgText('🌟 吸取全场经验 5s', P.x, P.y - 54, 0x7ee0ff, false, { noJitter: true, vy: -30 });
+    playFx('star', P.x, P.y - 10, { scale: 1.2, tint: 0x7ee0ff });
+    SFX.pickup();
+  } else if (pk === 'clear') {
+    // 清屏：清除全场普通敌人与敌方弹幕；Boss / 小 Boss 受到 15% 最大生命伤害
+    for (const s of enemyShots) playFx('poof', s.x, s.y, { scale: 0.45, tint: 0xfff3b0 });
+    clearEnemyShots();
+    for (const e of enemies.slice()) {
+      if (e.dead) continue;
+      if (e.bossLike) damageEnemy(e, e.maxHp * 0.15, e.x, e.y);
+      else damageEnemy(e, 1e9, e.x, e.y);
+    }
+    playFx('boom', P.x, P.y, { scale: 2.6, tint: 0xfff3b0 });
+    playFx('star', P.x, P.y, { scale: 2.2, tint: 0xffd54a });
+    if (!reduceMotion && !perfMode) shake = Math.max(shake, 14);
+    showBanner('💥 清屏一击！');
+    spawnDmgText('💥 清屏！', P.x, P.y - 54, 0xffd54a, false, { noJitter: true, vy: -30 });
+    SFX.explode();
+  } else if (pk === 'shield') {
+    P.invuln = Math.max(P.invuln || 0, 5);
+    showBanner('🛡️ 龙神庇护！5 秒无敌');
+    spawnDmgText('🛡️ 无敌 5s', P.x, P.y - 54, 0xffe066, false, { noJitter: true, vy: -30 });
+    playFx('star', P.x, P.y - 10, { scale: 1.2, tint: 0xffe066 });
+    SFX.select(); SFX.pickup();
+  }
+  updateHUD();
+}
 function rollGiftKind() {
   const total = GIFT_TABLE.reduce((s, g) => s + g.weight, 0);
   let r = Math.random() * total;
@@ -542,7 +610,15 @@ const touchVec = { x: 0, y: 0 };
 const LS_BEST = 'nailong_bestWave';
 const LS_CHAR = 'nailong_lastChar';
 const LS_MODE = 'nailong_mode';
+const LS_UNLOCK = 'nailong_unlocked'; // 解锁存档：{"boss":true,"phoenix":true}
 let bestWave = 1;
+// 剧情解锁：任一奶龙通关有限模式 → 解锁奶霸；奶霸通关 → 解锁奶凤（并播放团圆动画）
+let unlocked = { boss: false, phoenix: false };
+const UNLOCK_HINT = {
+  boss: '🔒 尚未解锁 —— 使用任一奶龙通关「有限 20 波」模式后解锁（掌门人奶霸将踏入深渊营救主母）',
+  phoenix: '🔒 尚未解锁 —— 使用奶霸通关「有限 20 波」模式后解锁（救回迷失在怪物深渊的主母奶凤）',
+};
+const isCharLocked = (c) => !!(c && c.unlock && !unlocked[c.unlock]);
 
 // ---------- DOM 引用 ----------
 const $ = (s) => document.querySelector(s);
@@ -586,7 +662,11 @@ async function boot() {
         const inp = $('#hero-name-input');
         inp.value = name || c.name;
         if (name) inp.dataset.edited = '1';
-        confirmCharacter();
+        // 调试钩子绕过解锁限制直接开局（正常选角流程受 isCharLocked 约束）
+        selectedChar = c;
+        gameMode = pendingMode;
+        heroName = (inp.value || '').trim().slice(0, 10) || c.name;
+        startGame();
       },
       setMode: (m) => { if (m === 'limited' || m === 'endless') { pendingMode = m; saveMode(); syncModePicker(); return pendingMode; } return pendingMode; },
       bossTypeForWave: (w) => bossTypeForWave(w),
@@ -614,7 +694,13 @@ async function boot() {
         b.sprite.position.set(b.x, b.y);
         return { type: b.type, name: ENEMY_TYPES[b.type].name };
       },
-      victory: () => { runComplete = true; showVictoryPanel(); },
+      victory: () => { runComplete = true; handleLimitedVictory(); reunionPending = false; showVictoryPanel(); },
+      // 剧情解锁 / 团圆动画调试钩子
+      unlock: (id) => unlockChar(id),
+      unlocked: () => ({ ...unlocked }),
+      resetUnlock: () => { unlocked = { boss: false, phoenix: false }; saveUnlock(); refreshCharGrid(); return { ...unlocked }; },
+      playReunion: () => { showReunion(); return true; },
+      closeReunion: () => { closeReunion(); return true; },
       addWeapon: (k) => {
         if (WEAPONS[k] && Object.keys(P.weapons).length < MAX_WEAPONS) {
           P.weapons[k] = { level: 1, cd: 0, paid: weaponPrice(k) };
@@ -662,6 +748,42 @@ async function boot() {
       setMod: (stat, v) => { if (stat in P.mods) P.mods[stat] = Math.max(0, Math.min(MOD_CAP[stat] || 9, v)); return P.mods[stat]; },
       primeNova: (k = 'genesis') => { const w = P.weapons[k]; if (w) w._novaT = 99; },
       primeShield: () => { P._shieldT = 0; },
+      // 性能模式 / 弹体上限调试钩子
+      setPerfMode: (on) => { applyPerfMode(!!on); return perfMode; },
+      simPerf: (deltaMs, frames = 1) => { for (let i = 0; i < frames; i++) trackPerf(deltaMs); return { perfMode, fps: +perfFps.toFixed(1) }; },
+      spawnTestProj: (kind = 'bun', ox = 200, oy = 0, ang = 0, homing = 0, range = 99999) => {
+        const pr = spawnProj(kind, P.x + ox, P.y + oy, ang, 120, 1, 1, { homing }, range);
+        return { n: projectiles.length, homing: !!pr.homing, travel: +(pr.travel || 0).toFixed(1) };
+      },
+      clearProjectiles: () => {
+        for (const p of projectiles) {
+          if (p.sp && !p.sp.destroyed) { if (p.sp.parent) p.sp.parent.removeChild(p.sp); p.sp.destroy(); }
+          if (p.aura && !p.aura.destroyed) { if (p.aura.parent) p.aura.parent.removeChild(p.aura); p.aura.destroy(); }
+        }
+        projectiles = [];
+        return 0;
+      },
+      spawnDmgTextAt: (v, ox = 0, oy = -40) => !!spawnDmgText(v, P.x + ox, P.y + oy, 0xfff3b0),
+      playFxAt: (key) => !!playFx(key, P.x, P.y),
+      // —— 折扣券 / 怪物宝箱 / 特殊技能掉落 调试钩子 ——
+      rollCoupon: (type) => { shopCoupon = type && COUPON_DEFS[type] ? { type, ...COUPON_DEFS[type] } : rollCoupon(); if (state === 'shop') renderShop(); return shopCoupon ? { ...shopCoupon } : null; },
+      buyCoupon: () => buyCoupon(),
+      sampleCoupons: (n = 4000) => { let hit = 0; for (let i = 0; i < n; i++) if (rollCouponRaw()) hit++; return hit; },
+      spawnChestAt: (ox = 20, oy = 0) => { spawnChest(P.x + ox, P.y + oy); return pickups.filter(p => p.kind === 'chest').length; },
+      collectChests: () => {
+        let n = 0;
+        for (const p of pickups.slice()) {
+          if (p.kind !== 'chest' || p.picked) continue;
+          collectChest(p); destroyGiftSprite(p); pickups.splice(pickups.indexOf(p), 1); n++;
+        }
+        return n;
+      },
+      openChestNow: (roll = 0) => { if (state === 'playing') openChest(roll || 0); return chestResult ? { ...chestResult } : null; },
+      finishChestRoll: () => finishChestRoll(),
+      closeChest: () => closeChest(),
+      spawnPowerAt: (kind, ox = 20, oy = 0) => spawnPower(kind, P.x + ox, P.y + oy),
+      spawnOrbAt: (ox = 200, oy = 0, val = 3) => { spawnOrb(P.x + ox, P.y + oy, val); return orbs.length; },
+      samplePowerDrops: (n = 6000) => { let hit = 0; for (let i = 0; i < n; i++) if (Math.random() < POWER_DROP_CHANCE) hit++; return hit; },
       spawnShotAt: (kind = 'orb', ox = 200, oy = 0, ang = Math.PI) => { spawnEnemyShot(kind, P.x + ox, P.y + oy, ang, 120, 10, 9, 420); return enemyShots.length; },
       weaponInfo: (k) => ({ key: k, name: WEAPONS[k]?.name || '', desc: WEAPONS[k]?.desc || '', pierce: WEAPONS[k]?.pierce || 1, behavior: WEAPONS[k]?.behavior || '', tier: weaponTier(WEAPONS[k]), legendary: weaponTier(WEAPONS[k]) === 4, cat: WEAPONS[k]?.cat || '' }),
       spawnGiftAt: (kind, ox = 0, oy = 0) => {
@@ -798,6 +920,17 @@ async function boot() {
         enemyShotList: enemyShots.slice(0, 24).map(s => ({ kind: s.kind, x: Math.round(s.x), y: Math.round(s.y), dmg: +s.dmg.toFixed(1), travel: Math.round(s.travel || 0), range: s.range || 420 })),
         mods: { ...P.mods },
         shake: +shake.toFixed(2),
+        perfMode, fps: +perfFps.toFixed(1), maxProjectiles: MAX_PROJECTILES,
+        coupons: { ...coupons }, shopCoupon: shopCoupon ? { type: shopCoupon.type, price: shopCoupon.price, name: shopCoupon.name } : null,
+        chestOpen, chestResult: chestResult ? { ...chestResult } : null,
+        chests: pickups.filter(p => p.kind === 'chest').length,
+        powerPickups: pickups.filter(p => p.kind === 'power').map(p => ({ kind: p.powerKind, x: Math.round(p.x), y: Math.round(p.y) })),
+        powerStats: { ...powerStats }, magnetT: +magnetT.toFixed(2),
+        powerDropChance: POWER_DROP_CHANCE, powerDropChanceElite: POWER_DROP_CHANCE_ELITE,
+        homingProjectiles: projectiles.filter(p => p.homing).length,
+        projTravelMax: +projectiles.reduce((m, p) => Math.max(m, p.travel || 0), 0).toFixed(1),
+        unlocked: { ...unlocked },
+        lsUnlock: (() => { try { return localStorage.getItem(LS_UNLOCK); } catch (e) { return null; } })(),
         worldPos: { x: +world.position.x.toFixed(2), y: +world.position.y.toFixed(2) },
         worldSize: { w: WORLD_W, h: WORLD_H },
         regenHealCheck: { hp: +P.hp.toFixed(3) },
@@ -1387,9 +1520,12 @@ function loadSave() {
   try {
     const b = +localStorage.getItem(LS_BEST);
     if (Number.isFinite(b) && b > bestWave) bestWave = b;
+    // 解锁存档：奶霸 / 奶凤
+    const u = JSON.parse(localStorage.getItem(LS_UNLOCK) || 'null');
+    if (u && typeof u === 'object') unlocked = { boss: !!u.boss, phoenix: !!u.phoenix };
     const cid = localStorage.getItem(LS_CHAR);
     const c = CHARACTERS.find(x => x.id === cid);
-    if (c) pendingChar = c;
+    if (c && !isCharLocked(c)) pendingChar = c; // 已保存角色若未解锁则回退默认
     const m = localStorage.getItem(LS_MODE);
     if (m === 'limited' || m === 'endless') pendingMode = m;
   } catch (e) { /* 隐私模式忽略 */ }
@@ -1397,6 +1533,16 @@ function loadSave() {
 function saveBest() { try { localStorage.setItem(LS_BEST, String(bestWave)); } catch (e) { /* ignore */ } }
 function saveLastChar() { try { localStorage.setItem(LS_CHAR, selectedChar.id); } catch (e) { /* ignore */ } }
 function saveMode() { try { localStorage.setItem(LS_MODE, pendingMode); } catch (e) { /* ignore */ } }
+function saveUnlock() { try { localStorage.setItem(LS_UNLOCK, JSON.stringify(unlocked)); } catch (e) { /* ignore */ } }
+// 解锁角色（幂等）：返回 true 表示本次是新解锁
+function unlockChar(id) {
+  if (!(id in unlocked)) return false;
+  const isNew = !unlocked[id];
+  unlocked[id] = true;
+  saveUnlock();
+  if (isNew) { try { refreshCharGrid(); } catch (e) { /* 选角界面尚未初始化 */ } }
+  return isNew;
+}
 function updateBestRecord() {
   const el = $('#best-record');
   if (el) el.textContent = bestWave > 1 ? `🏆 最高纪录：第 ${bestWave} 波` : '🏆 还没留下纪录，冲吧！';
@@ -1432,20 +1578,43 @@ function bindModePicker() {
 
 // ---------- 角色选择界面 ----------
 let pendingChar = CHARACTERS[0];
+const charCardInner = (c) => {
+  const locked = isCharLocked(c);
+  return `
+      <span class="badge">${locked ? '🔒' : c.emoji}</span>
+      <img src="./assets/characters/${c.id}.png" alt="${c.name}">
+      <div class="cn">${c.name}</div>
+      <div class="cl">${locked ? '未解锁' : c.label}</div>`;
+};
+// 按当前解锁状态刷新选角卡（锁定：剪影+🔒，不可选中；解锁后立即恢复正常卡片）
+function refreshCharGrid() {
+  const grid = $('#char-grid');
+  if (!grid) return;
+  if (isCharLocked(pendingChar)) pendingChar = CHARACTERS.find(c => !isCharLocked(c)) || CHARACTERS[0];
+  grid.querySelectorAll('.char-card').forEach((el) => {
+    const c = CHARACTERS.find(x => x.id === el.dataset.id);
+    if (!c) return;
+    const locked = isCharLocked(c);
+    el.className = 'char-card' + (c.id === pendingChar.id ? ' active' : '') + (c.boss ? ' boss-card' : '') + (locked ? ' locked' : '');
+    el.innerHTML = charCardInner(c);
+    el.title = locked ? (UNLOCK_HINT[c.unlock] || '未解锁') : '';
+  });
+  renderCharDetail(pendingChar);
+}
 function initCharSelect() {
   const grid = $('#char-grid');
   grid.innerHTML = '';
-  if (!CHARACTERS.some(c => c.id === pendingChar.id)) pendingChar = CHARACTERS[0];
+  if (!CHARACTERS.some(c => c.id === pendingChar.id) || isCharLocked(pendingChar)) pendingChar = CHARACTERS.find(c => !isCharLocked(c)) || CHARACTERS[0];
   CHARACTERS.forEach((c) => {
     const el = document.createElement('div');
-    el.className = 'char-card' + (c.id === pendingChar.id ? ' active' : '') + (c.boss ? ' boss-card' : '');
+    el.className = 'char-card';
     el.dataset.id = c.id;
-    el.innerHTML = `
-      <span class="badge">${c.emoji}</span>
-      <img src="./assets/characters/${c.id}.png" alt="${c.name}">
-      <div class="cn">${c.name}</div>
-      <div class="cl">${c.label}</div>`;
     el.addEventListener('click', () => {
+      if (isCharLocked(c)) {
+        // 未解锁：只展示解锁条件，不选中、不显示技能与属性
+        renderCharDetail(c);
+        return;
+      }
       pendingChar = c;
       SFX.select();
       grid.querySelectorAll('.char-card').forEach(x => x.classList.remove('active'));
@@ -1457,7 +1626,7 @@ function initCharSelect() {
     });
     grid.appendChild(el);
   });
-  renderCharDetail(pendingChar);
+  refreshCharGrid();
   const input = $('#hero-name-input');
   input.value = pendingChar.name;
   input.addEventListener('input', () => { input.dataset.edited = '1'; });
@@ -1467,6 +1636,7 @@ function initCharSelect() {
     state = 'select';
     dom.menu.style.display = 'none';
     dom.select.style.display = 'flex';
+    refreshCharGrid(); // 解锁状态可能在本局通关后变化
     const inp = $('#hero-name-input');
     inp.value = inp.dataset.edited ? inp.value : pendingChar.name;
     inp.focus();
@@ -1475,9 +1645,21 @@ function initCharSelect() {
 }
 
 function renderCharDetail(c) {
-  $('#sel-hero-img').src = `./assets/characters/${c.id}.png`;
+  const locked = isCharLocked(c);
+  const img = $('#sel-hero-img');
+  img.src = `./assets/characters/${c.id}.png`;
+  img.classList.toggle('locked', locked);
   $('#sel-hero-name').textContent = c.name;
-  $('#sel-hero-tag').textContent = c.tagline;
+  $('#sel-hero-tag').textContent = locked ? '🔒 该角色尚未解锁' : c.tagline;
+  const box = document.querySelector('#select .sel-skill-box');
+  if (box) box.classList.toggle('locked', locked);
+  if (locked) {
+    // 未解锁：隐藏技能名称、描述与属性，只给出解锁条件
+    $('#sel-skill-name').textContent = '🔒 技能未解锁';
+    $('#sel-skill-desc').textContent = UNLOCK_HINT[c.unlock] || '通关有限模式后解锁';
+    $('#sel-stats').innerHTML = '<div style="grid-column:1/-1">解锁后可查看技能与属性</div>';
+    return;
+  }
   $('#sel-skill-name').textContent = `${c.emoji} ${c.skillName}`;
   $('#sel-skill-desc').textContent = c.skillDesc;
   const b = c.base;
@@ -1491,6 +1673,7 @@ function renderCharDetail(c) {
 }
 
 function confirmCharacter() {
+  if (isCharLocked(pendingChar)) pendingChar = CHARACTERS.find(c => !isCharLocked(c)) || CHARACTERS[0];
   const input = $('#hero-name-input');
   selectedChar = pendingChar;
   gameMode = pendingMode;
@@ -1500,6 +1683,7 @@ function confirmCharacter() {
 
 // 播放一个 pixelfx 特效；tracked=false 的特效由调用方自行销毁（如地面爱心）
 function playFx(key, x, y, opt = {}) {
+  if (perfMode && PERF_SKIP_FX.has(key)) return null; // 性能模式：跳过命中粒子
   const d = fxTextures[key];
   if (!d) return null;
   const sp = new AnimatedSprite(d.frames);
@@ -1556,6 +1740,12 @@ function bindUI() {
   $('#btn-restart').addEventListener('click', startGame);
   $('#btn-victory-restart').addEventListener('click', startGame);
   $('#btn-victory-menu').addEventListener('click', quitToMenu);
+  const ruBtn = $('#btn-reunion-continue');
+  if (ruBtn) ruBtn.addEventListener('click', closeReunion);
+  const cpBtn = $('#shop-coupon');
+  if (cpBtn) cpBtn.addEventListener('click', () => { buyCoupon(); });
+  const chestOk = $('#btn-chest-ok');
+  if (chestOk) chestOk.addEventListener('click', () => closeChest());
   $('#btn-shop-next').addEventListener('click', closeShop);
   $('#btn-shop-refresh').addEventListener('click', refreshShop);
   $('#btn-resume').addEventListener('click', resumeGame);
@@ -1606,6 +1796,14 @@ function bindKeys() {
       if (digit >= 0 && digit < 4) { answerRevive(digit); e.preventDefault(); return; }
       if (e.code === 'KeyR') { rerollRevive(); e.preventDefault(); return; }
       if (e.code === 'Escape') { giveUpRevive(); e.preventDefault(); return; }
+      return;
+    }
+    if (state === 'chest') {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        const okBtn = $('#btn-chest-ok');
+        if (okBtn && okBtn.classList.contains('hidden')) finishChestRoll(); else closeChest();
+        e.preventDefault();
+      }
       return;
     }
     if (state === 'levelup') {
@@ -1760,6 +1958,13 @@ function startGame() {
   if (selectedChar.perk === 'satchel') P.weapons[startWeapon].level = 2; // 旅行奶龙：初始护航泡泡 Lv.2
   refreshSynergy(); // 计算初始羁绊
   wave = 1; waveTimer = 0; waveDuration = 26; spawnAcc = 0; kills = 0; elapsed = 0; coins = 0; bossAlive = false; shake = 0; runComplete = false; gameMode = pendingMode;
+  perfLowT = 0; perfHighT = 0;
+  // 折扣券 / 怪物宝箱 / 特殊技能掉落：每局重置
+  coupons = { skill: false, refresh: false }; shopCoupon = null;
+  chestGrace = 0; chestOpen = false; chestResult = null; magnetT = 0;
+  powerStats = { dropped: 0, magnet: 0, clear: 0, shield: 0 };
+  if (chestRollTimer) { clearInterval(chestRollTimer); chestRollTimer = null; }
+  const chestEl = $('#chest'); if (chestEl) chestEl.classList.remove('show');
   revivesLeft = REVIVE_MAX; reviveQuiz = null; reviveWrong = 0; reviveTime = 0; reviveRerollLeft = 1; reviveLastTitle = '';
   rageT = 0;
   boughtMods = new Set();
@@ -1786,7 +1991,8 @@ function startGame() {
   dom.shop.style.display = 'none';
   dom.pause.style.display = 'none';
   dom.revive.style.display = 'none';
-  dom.hud.style.display = 'block';
+  const ru = $('#reunion'); if (ru) ru.classList.remove('show');
+  showHud(true);
   $('#hero-name-tag').textContent = '🦖 ' + heroName;
   $('#perk-chip').innerHTML = `${selectedChar.emoji} <b>${selectedChar.skillName}</b> · ${selectedChar.skillDesc}`;
   saveLastChar();
@@ -1802,15 +2008,49 @@ function showBanner(text) {
   void b.offsetWidth;
   b.classList.add('show');
 }
+// HUD 显隐统一入口：同时控制舞台外左侧武器栏（#weapon-bar 已移出 #stage）
+function showHud(on) {
+  dom.hud.style.display = on ? 'block' : 'none';
+  const wb = dom.weaponBar || (dom.weaponBar = $('#weapon-bar'));
+  if (wb) wb.classList.toggle('show', !!on);
+}
+
+// ---------- 自动性能模式（连续 FPS < 50 超过 2 秒触发；FPS 恢复后自动退出） ----------
+// 触发后：关闭命中粒子（hitSpark/critHit/poof/pow）、伤害飘字减半、关闭震屏，HUD 角落显示 ⚡ 性能模式图标
+let perfMode = false, perfLowT = 0, perfHighT = 0, perfFps = 60, perfTextSkip = false;
+const PERF_FPS_LOW = 50, PERF_FPS_OK = 54, PERF_HOLD_LOW = 2.0, PERF_HOLD_OK = 1.5;
+const PERF_SKIP_FX = new Set(['hitSpark', 'critHit', 'poof', 'pow']);
+function applyPerfMode(on) {
+  if (perfMode === on) return;
+  perfMode = on;
+  perfLowT = 0; perfHighT = 0;
+  const badge = dom.perfBadge || (dom.perfBadge = document.getElementById('perf-badge'));
+  if (badge) badge.classList.toggle('on', on);
+  document.body.classList.toggle('perf-mode', on);
+}
+function trackPerf(deltaMs) {
+  const ms = Math.max(1, deltaMs || 16.7);
+  perfFps = 1000 / ms;
+  if (!perfMode) {
+    if (perfFps < PERF_FPS_LOW) { perfLowT += ms / 1000; if (perfLowT >= PERF_HOLD_LOW) applyPerfMode(true); }
+    else perfLowT = 0;
+  } else if (perfFps >= PERF_FPS_OK) {
+    perfHighT += ms / 1000;
+    if (perfHighT >= PERF_HOLD_OK) applyPerfMode(false);
+  } else perfHighT = 0;
+}
 
 // ---------- 主循环 ----------
 function update(ticker) {
   const dt = Math.min(ticker.deltaMS / 1000, 0.05);
+  if (state === 'playing') trackPerf(ticker.deltaMS); // 仅战斗中统计帧率
   if (state === 'revive') { updateReviveTimer(dt); return; }
   if (state !== 'playing') return;
+  if (perfMode) shake = 0; // 性能模式：关闭震屏
   elapsed += dt;
   waveTimer += dt;
   if (rageT > 0) rageT = Math.max(0, rageT - dt);
+  if (magnetT > 0) magnetT = Math.max(0, magnetT - dt); // 吸星大法剩余时间
   // 熔岩甲虫岩浆灼烧：每 0.5s 掉当前最大生命 3%（可被无敌帧规避）
   if (P.burnT > 0) {
     P.burnT = Math.max(0, P.burnT - dt);
@@ -2407,7 +2647,25 @@ function makeProjectileSprite(kind) {
   return sp;
 }
 
+// 弹体硬上限：后期弹幕过多时优先回收「飞得最远 / 最旧」的非追踪弹（玩家基本无感知），保证帧率
+const MAX_PROJECTILES = 220;
+function recycleOneProjectile() {
+  if (!projectiles.length) return;
+  let idx = -1, bestTravel = -1;
+  for (let i = 0; i < projectiles.length; i++) {
+    const p = projectiles[i];
+    if (p.homing) continue; // 追踪弹优先保留
+    const tv = p.travel || 0;
+    if (tv > bestTravel) { bestTravel = tv; idx = i; } // 距离相同取索引更靠前（更旧）的一颗
+  }
+  if (idx < 0) idx = 0; // 全是追踪弹：回收最旧的一颗
+  const p = projectiles[idx];
+  if (p.sp && !p.sp.destroyed) { if (p.sp.parent) p.sp.parent.removeChild(p.sp); p.sp.destroy(); }
+  if (p.aura && !p.aura.destroyed) { if (p.aura.parent) p.aura.parent.removeChild(p.aura); p.aura.destroy(); }
+  projectiles.splice(idx, 1);
+}
 function spawnProj(kind, x, y, ang, speed, dmg, pierce = 1, def, range = 480) {
+  if (projectiles.length >= MAX_PROJECTILES) recycleOneProjectile(); // 超限先回收最远/最旧的非追踪弹
   if (!(pierce >= 1)) pierce = 1; // 未配置穿透的弹药一律只命中 1 个目标
   // 商店特殊技能：贯通强化让所有子弹穿透 +N；弹射强化赋予弹射次数
   const modPierce = P.mods.pierceBonus || 0;
@@ -2970,15 +3228,33 @@ function killEnemy(e) {
   }
   // 偶掉爱心
   if (Math.random() < (e.bossLike ? 1 : 0.02)) spawnPickup('heart', e.x, e.y);
+  // 小怪极小概率掉落特殊技能（吸星大法 / 清屏一击 / 龙神庇护）；Boss / 小 Boss 不掉落
+  if (!e.bossLike) {
+    const ch = e.elite ? POWER_DROP_CHANCE_ELITE : POWER_DROP_CHANCE;
+    if (Math.random() < ch) {
+      const a = rand(0, Math.PI * 2), rr = rand(8, 26);
+      spawnPower(rollPowerKind(),
+        clamp(e.x + Math.cos(a) * rr, 24, WORLD_W - 24),
+        clamp(e.y + Math.sin(a) * rr, 24, WORLD_H - 24));
+    }
+  }
   if (e.bossLike) {
     bossAlive = false;
     // 击杀任意波次 Boss 直接结束本波
     waveTimer = waveDuration;
+    // 小 Boss（熔岩甲虫 / 霜骨巫妖 / 暗影蜂后）掉落怪物宝箱：给玩家最多 CHEST_GRACE 秒开箱，再结束本波进商店
+    if (MINI_BOSSES.includes(e.type)) {
+      spawnChest(e.x, e.y);
+      chestGrace = CHEST_GRACE;
+      showBanner('🎁 怪物宝箱掉落！快去打开');
+    }
     // 有限模式第 20 波击败死神 = 通关，不再进商店
     if (gameMode === 'limited' && e.type === 'reaper' && wave >= LIMITED_WAVES) {
       runComplete = true;
       state = 'victory'; // 立刻冻结战斗，避免出现「已通关还被打死」
-      setTimeout(showVictoryPanel, 500);
+      handleLimitedVictory(); // 解锁新角色（奶霸 / 奶凤）并决定是否播放团圆动画
+      if (reunionPending) setTimeout(showReunion, 500);
+      else setTimeout(showVictoryPanel, 500);
     }
   }
 }
@@ -3138,15 +3414,17 @@ const ORB_ABSORB_D2 = ORB_ABSORB_R * ORB_ABSORB_R;
 function updateOrbs(dt) {
   const magnet = 150 * P.pickup * (1 + (synergyCache.bonus.pickup || 0)); // 磁吸范围加大 + 羁绊加成
   const mag2 = magnet * magnet;
+  const globalMagnet = magnetT > 0; // 吸星大法：全场经验球 5 秒内全部飞向玩家
   for (let i = orbs.length - 1; i >= 0; i--) {
     const o = orbs[i];
     o.t += dt;
     const d2v = dist2(o.x, o.y, P.x, P.y);
     let absorbed = d2v < ORB_ABSORB_D2;
-    if (!absorbed && d2v < mag2) {
+    if (!absorbed && (globalMagnet || d2v < mag2)) {
       const d = Math.sqrt(d2v) || 1;
       const a = Math.atan2(P.y - o.y, P.x - o.x);
-      const pull = 620 + (magnet - d) * 6;
+      // 吸星大法（全场磁吸）下，远处经验球的「磁吸范围 - 距离」为负 → 保底拉力，避免被推远
+      const pull = globalMagnet ? Math.max(760, 620 + (magnet - d) * 6) : 620 + (magnet - d) * 6;
       const k = clamp(d / 40, 0.35, 1);
       const speed = pull * k;
       o.vx = Math.cos(a) * speed;
@@ -3251,6 +3529,121 @@ function collectGift(p) {
   }
   updateHUD();
 }
+// ---------- 怪物宝箱：拾取 → 抽奖动画 → 随机一只已拥有武器提升 1–3 级 ----------
+function spawnChest(x, y) {
+  const sp = makeMonsterChest();
+  sp.position.set(x, y);
+  entityLayer.addChild(sp);
+  pickups.push({ kind: 'chest', x, y, sp, fx: null, t: 0, phase: rand(0, Math.PI * 2), picked: false });
+}
+function hasUnopenedChest() { return pickups.some(p => p.kind === 'chest'); }
+function collectChest(p) {
+  if (p.picked) return;
+  p.picked = true;
+  chestGrace = 0;
+  openChest();
+}
+// 掷抽奖结果：随机一只已拥有且未满级的武器（全满级则任取一只），随机 +1 / +2 / +3 级（3 = 最高 → 烟花）
+function rollChestResult(forceRoll) {
+  const keys = Object.keys(P.weapons);
+  if (!keys.length) return null;
+  const eligible = keys.filter(k => P.weapons[k].level < 6);
+  const pool = eligible.length ? eligible : keys;
+  const key = pool[randInt(0, pool.length - 1)];
+  const w = P.weapons[key];
+  const rolled = forceRoll ? forceRoll : randInt(1, 3);
+  const before = w.level;
+  const after = Math.min(6, before + rolled);
+  return { key, name: WEAPONS[key]?.name || key, icon: WEAPONS[key]?.icon || '🗡️', before, after, rolled, gained: after - before, capped: after - before < rolled, jackpot: rolled === 3 };
+}
+function openChest(forceRoll) {
+  if (state !== 'playing') return null;
+  const res = rollChestResult(forceRoll);
+  if (!res) return null;
+  state = 'chest';
+  chestOpen = true;
+  chestResult = res;
+  P.weapons[res.key].level = res.after; // 立即结算（动画负责展示结果）
+  const el = $('#chest');
+  if (!el) { state = 'playing'; chestOpen = false; return res; }
+  // 复位面板
+  const roll = $('#chest-roll'), ico = $('#chest-ico'), num = $('#chest-num');
+  const rEl = $('#chest-result'), btn = $('#btn-chest-ok'), fw = $('#chest-fireworks');
+  if (fw) fw.innerHTML = '';
+  if (rEl) rEl.innerHTML = '';
+  if (btn) btn.classList.add('hidden');
+  if (roll) { roll.classList.remove('done'); roll.classList.add('rolling'); }
+  if (num) num.textContent = '?';
+  if (ico) ico.textContent = res.icon;
+  el.classList.add('show');
+  SFX.levelup();
+  // 滚动动画：图标与点数快速跳动 ~1.5 秒后停在结果
+  const icons = Object.keys(P.weapons).map(k => WEAPONS[k]?.icon || '🗡️');
+  clearInterval(chestRollTimer);
+  let ticks = 0;
+  chestRollTimer = setInterval(() => {
+    ticks++;
+    if (ticks >= 16) { clearInterval(chestRollTimer); chestRollTimer = null; revealChestResult(); return; }
+    if (ico) ico.textContent = icons[randInt(0, icons.length - 1)];
+    if (num) num.textContent = String(randInt(1, 3));
+  }, 90);
+  return res;
+}
+function revealChestResult() {
+  if (!chestResult) return;
+  const res = chestResult;
+  if (chestRollTimer) { clearInterval(chestRollTimer); chestRollTimer = null; }
+  const roll = $('#chest-roll'), ico = $('#chest-ico'), num = $('#chest-num'), rEl = $('#chest-result'), btn = $('#btn-chest-ok');
+  if (roll) { roll.classList.remove('rolling'); roll.classList.add('done'); }
+  if (ico) ico.textContent = res.icon;
+  if (num) num.textContent = '+' + res.rolled;
+  if (rEl) {
+    rEl.innerHTML = `<b>${res.icon} ${res.name}</b> <span>Lv.${res.before} → Lv.${res.after}</span> <span class="cr-gain">（+${res.gained} 级${res.capped ? ' · 已满级封顶' : ''}）</span>`
+      + (res.jackpot ? `<span class="cr-jackpot">✨ 最高奖励 +3！烟花庆祝！</span>` : '');
+  }
+  if (btn) btn.classList.remove('hidden');
+  if (res.jackpot) playChestFireworks();
+  SFX.levelup();
+}
+// 抽到最高 +3 级：面板内放三簇烟花庆祝
+function playChestFireworks() {
+  const box = $('#chest-fireworks');
+  if (!box) return;
+  box.innerHTML = '';
+  const colors = ['#ffd93d', '#ff6b8a', '#7ee0ff', '#7dff9b', '#c4a6ff', '#ffb347'];
+  for (let b = 0; b < 3; b++) {
+    const burst = document.createElement('div');
+    burst.className = 'fw-burst';
+    burst.style.left = (32 + b * 18) + '%';
+    burst.style.top = (26 + (b % 2) * 18) + '%';
+    for (let i = 0; i < 18; i++) {
+      const s = document.createElement('span');
+      s.style.setProperty('--a', (i * 20 + b * 7) + 'deg');
+      s.style.setProperty('--r', (46 + randInt(0, 36)) + 'px');
+      s.style.setProperty('--dl', (b * 0.18) + 's');
+      s.style.background = colors[i % colors.length];
+      burst.appendChild(s);
+    }
+    box.appendChild(burst);
+  }
+  setTimeout(() => { if (box) box.innerHTML = ''; }, 2600);
+}
+function finishChestRoll() {
+  if (chestOpen && chestResult) revealChestResult();
+  return true;
+}
+function closeChest() {
+  if (state !== 'chest') return false;
+  if (chestRollTimer) { clearInterval(chestRollTimer); chestRollTimer = null; }
+  const el = $('#chest'); if (el) el.classList.remove('show');
+  const fw = $('#chest-fireworks'); if (fw) fw.innerHTML = '';
+  chestOpen = false;
+  state = 'playing';
+  updateHUD(); updateWeaponList(); refreshSynergy();
+  SFX.pickup();
+  return true;
+}
+
 function updatePickups(dt) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
@@ -3278,6 +3671,46 @@ function updatePickups(dt) {
       p.sp.position.set(p.x, p.y - 7 + Math.sin(p.t * 4.2 + p.phase) * 4);
       p.sp.rotation = Math.sin(p.t * 3 + p.phase) * 0.08;
       p.sp.alpha = p.t > GIFT_LIFE - 4 ? 0.45 + 0.45 * Math.abs(Math.sin(p.t * 9)) : 1;
+      continue;
+    }
+    if (p.kind === 'chest') {
+      const d2v = dist2(p.x, p.y, P.x, P.y);
+      if (d2v < CHEST_PICKUP_R * CHEST_PICKUP_R) {
+        collectChest(p);
+        destroyGiftSprite(p);
+        pickups.splice(i, 1);
+        continue;
+      }
+      if (d2v < CHEST_MAGNET_R * CHEST_MAGNET_R) {
+        const d = Math.sqrt(d2v) || 1;
+        const step = Math.min(320 * dt, d);
+        p.x += (P.x - p.x) / d * step;
+        p.y += (P.y - p.y) / d * step;
+      }
+      if (p.t > CHEST_LIFE) { destroyGiftSprite(p); pickups.splice(i, 1); continue; }
+      // 漂浮 + 轻微摇摆 + 呼吸放大
+      p.sp.position.set(p.x, p.y - 8 + Math.sin(p.t * 4 + p.phase) * 4);
+      p.sp.rotation = Math.sin(p.t * 2.6 + p.phase) * 0.06;
+      p.sp.scale.set(1 + 0.06 * Math.sin(p.t * 6));
+      continue;
+    }
+    if (p.kind === 'power') {
+      const d2v = dist2(p.x, p.y, P.x, P.y);
+      if (d2v < POWER_PICKUP_R * POWER_PICKUP_R) {
+        applyPowerUp(p);
+        destroyFx(p.fx);
+        pickups.splice(i, 1);
+        continue;
+      }
+      if (d2v < POWER_MAGNET_R * POWER_MAGNET_R) {
+        const d = Math.sqrt(d2v) || 1;
+        const step = Math.min(260 * dt, d);
+        p.x += (P.x - p.x) / d * step;
+        p.y += (P.y - p.y) / d * step;
+      }
+      if (p.t > POWER_LIFE) { destroyFx(p.fx); pickups.splice(i, 1); continue; }
+      p.sp.position.set(p.x, p.y - 8 + Math.sin(p.t * 4.5 + p.phase) * 4);
+      p.sp.alpha = p.t > POWER_LIFE - 3 ? 0.45 + 0.45 * Math.abs(Math.sin(p.t * 9)) : 1;
       continue;
     }
     const d2v = dist2(p.x, p.y, P.x, P.y);
@@ -3318,6 +3751,7 @@ function releaseText(t) {
   else t.destroy();
 }
 function spawnDmgText(val, x, y, color = 0xfff3b0, crit = false, opt = {}) {
+  if (perfMode) { perfTextSkip = !perfTextSkip; if (perfTextSkip) return null; } // 性能模式：伤害飘字减半
   const txt = acquireText();
   txt.anchor.set(0.5);
   txt.text = crit ? `${val}!` : String(val);
@@ -3543,6 +3977,8 @@ function rollStructureDrop(type) {
 function updateWaves(dt) {
   if (runComplete) return;
   if (state === 'playing' && waveTimer >= waveDuration) {
+    // 小 Boss 掉落的怪物宝箱还在场上：最多等 CHEST_GRACE 秒让玩家开箱，再结束本波进商店
+    if (hasUnopenedChest() && chestGrace > 0) { chestGrace -= dt; return; }
     // 每波结束先进商店，玩家确认后开始下一波
     openShop();
   }
@@ -3630,7 +4066,7 @@ function hurtPlayer(dmg) {
   P.hp -= real;
   P.invuln = 0.7;
   P.hitSquash = 0.18; // 受击缩放挤压
-  if (!reduceMotion) shake = Math.max(shake, 8);
+  if (!reduceMotion && !perfMode) shake = Math.max(shake, 8); // 性能模式：关闭震屏
   SFX.hurt();
   playFx('pow', P.x, P.y, { scale: 0.5, tint: 0xff4d4d });
   flashHurt();
@@ -3643,11 +4079,15 @@ function hurtPlayer(dmg) {
       damageEnemy(e, real * 0.35 * P.mods.reflect, P.x, P.y, { reflect: true });
     }
   }
-  // HP 条抖动
+  // HP 条抖动（性能模式关闭：同时清掉残留 class）
   if (dom.hpWrap) {
-    dom.hpWrap.classList.remove('shake');
-    void dom.hpWrap.offsetWidth;
-    dom.hpWrap.classList.add('shake');
+    if (!perfMode) {
+      dom.hpWrap.classList.remove('shake');
+      void dom.hpWrap.offsetWidth;
+      dom.hpWrap.classList.add('shake');
+    } else {
+      dom.hpWrap.classList.remove('shake');
+    }
   }
   if (P.hp <= 0) gameOver();
 }
@@ -3787,8 +4227,42 @@ let shopRefreshCount = 0;
 // 所有补给（强化补给 + 特殊技能）每局只卖一次：已买过的 id 不再进入刷新池，且同一次商店（含刷新）最多买一张
 let boughtMods = new Set();
 
-// 强化补给价格：basePrice × 波次系数 × 主角等级系数
-const priceOfSupply = (base) => Math.round(base * wavePriceMul(wave) * levelPriceMul(P.level));
+// ---------- 商店折扣券（小概率刷新，悬浮在商店面板右上角） ----------
+const COUPON_CHANCE = 0.15; // 每次开店 / 刷新有 15% 概率出现折扣券
+let shopCoupon = null;      // 当前商店的折扣券报价 { type, icon, name, short, desc, price }
+let coupons = { skill: false, refresh: false }; // 本局已购折扣：技能折扣 / 刷新折扣
+const COUPON_DEFS = {
+  skill:   { icon: '🎟️', name: '技能折扣券', short: '补给/技能 7 折', desc: '本局内强化补给与特殊技能全部 7 折', price: 18 },
+  refresh: { icon: '🎫', name: '刷新折扣券', short: '刷新费用减半', desc: '本局内商店刷新费用减半', price: 12 },
+};
+function rollCouponRaw() {
+  const pool = Object.keys(COUPON_DEFS).filter(t => !coupons[t]);
+  if (!pool.length) return null;
+  if (Math.random() >= COUPON_CHANCE) return null;
+  const type = pool[randInt(0, pool.length - 1)];
+  return { type, ...COUPON_DEFS[type] };
+}
+function rollCoupon() { shopCoupon = rollCouponRaw(); return shopCoupon; }
+// 刷新费用：round((5 + 2*wave) × 等级系数 × 折扣(刷新券 0.5) × 1.5^已刷新次数)
+function refreshCostFor(count) {
+  return Math.round(shopRefreshBaseCost(wave) * (coupons.refresh ? 0.5 : 1) * Math.pow(1.5, count));
+}
+function buyCoupon() {
+  if (state !== 'shop' || !shopCoupon) return false;
+  if (coins < shopCoupon.price) return false;
+  coins -= shopCoupon.price;
+  coupons[shopCoupon.type] = true;
+  const bought = shopCoupon;
+  shopCoupon = null;
+  syncShopItems(); // 技能折扣券立即对本店补给/技能生效
+  shopRefreshCost = refreshCostFor(shopRefreshCount);
+  SFX.pickup();
+  renderShop(); updateHUD();
+  return bought.type;
+}
+
+// 强化补给价格：basePrice × 波次系数 × 主角等级系数（技能折扣券 7 折）
+const priceOfSupply = (base) => Math.round(base * wavePriceMul(wave) * levelPriceMul(P.level) * (coupons.skill ? 0.7 : 1));
 
 // 替换目标（武器栏满时）：新武器只能替换「级别更低」的已有武器；优先最低级别，同级优先等级最低
 function findReplaceTarget(newKey) {
@@ -3965,6 +4439,7 @@ function rollShopItems() {
   }
   shopItems = items.slice(0, 6);
   syncShopItems();
+  rollCoupon(); // 每次开店 / 刷新：小概率刷新出商店折扣券（不占 6 格商品位）
 }
 
 function openShop() {
@@ -3973,8 +4448,8 @@ function openShop() {
   SFX.levelup();
   shopRefreshCount = 0;
   boughtMods = new Set(); // 限购按“商店”计：每个新商店重置，本店买过（含刷新）的补给不再出现
-  // 刷新费 = round((5 + 2*wave) * 等级系数)，同一商店每刷一次 +50%
-  shopRefreshCost = shopRefreshBaseCost(wave);
+  // 刷新费 = round((5 + 2*wave) * 等级系数)，同一商店每刷一次 +50%（刷新折扣券减半）
+  shopRefreshCost = refreshCostFor(0);
   rollShopItems();
   renderShop();
   dom.shop.style.display = 'flex';
@@ -3985,7 +4460,7 @@ function refreshShop() {
   if (coins < shopRefreshCost) return false;
   coins -= shopRefreshCost;
   shopRefreshCount++;
-  shopRefreshCost = Math.round(shopRefreshBaseCost(wave) * Math.pow(1.5, shopRefreshCount));
+  shopRefreshCost = refreshCostFor(shopRefreshCount);
   SFX.select();
   rollShopItems();
   renderShop();
@@ -4074,6 +4549,20 @@ function renderShop() {
     if (canBuy) card.addEventListener('click', () => buyShopItem(idx));
     dom.shopItems.appendChild(card);
   });
+  // 商店折扣券（右上角悬浮，不占商品位 / 布局高度）
+  const cpEl = dom.shopCoupon || (dom.shopCoupon = $('#shop-coupon'));
+  if (cpEl) {
+    if (shopCoupon) {
+      const can = coins >= shopCoupon.price;
+      cpEl.style.display = 'flex';
+      cpEl.className = 'shop-coupon' + (can ? '' : ' disabled');
+      cpEl.innerHTML = `<span class="cp-txt"><b>${shopCoupon.icon} ${shopCoupon.name}</b><i>${shopCoupon.short}</i></span><span class="cp-price">💎 ${shopCoupon.price}</span>`;
+      cpEl.title = `${shopCoupon.name}：${shopCoupon.desc}（点击购买，本局有效）`;
+    } else {
+      cpEl.style.display = 'none';
+      cpEl.innerHTML = '';
+    }
+  }
   const btn = dom.shopRefreshBtn;
   if (btn) {
     btn.textContent = `🔄 刷新商品 💎 ${shopRefreshCost}`;
@@ -4255,8 +4744,9 @@ function quitToMenu() {
   dom.pause.style.display = 'none';
   dom.gameover.style.display = 'none';
   if (dom.victory) dom.victory.style.display = 'none';
+  const ru = $('#reunion'); if (ru) ru.classList.remove('show');
   dom.revive.style.display = 'none';
-  dom.hud.style.display = 'none';
+  showHud(false);
   dom.shop.style.display = 'none';
   dom.levelup.style.display = 'none';
   dom.select.style.display = 'none';
@@ -4279,7 +4769,7 @@ function gameOver() {
   if (!reduceMotion) shake = 20;
   if (playerSprite) playerSprite.visible = false;
   if (wave > bestWave) { bestWave = wave; saveBest(); }
-  dom.hud.style.display = 'none';
+  showHud(false);
   setTimeout(() => {
     if (state !== 'dying') return;
     if (revivesLeft > 0) openReviveChallenge();
@@ -4291,6 +4781,9 @@ function gameOver() {
 function showGameOverPanel(reason = '') {
   state = 'gameover';
   dom.revive.style.display = 'none';
+  // 死亡面板显示本局所选角色的立绘（不再固定为默认奶龙图）
+  const goImg = dom.gameover.querySelector('.dino-img');
+  if (goImg) { goImg.src = `./assets/characters/${selectedChar.id}.png`; goImg.alt = selectedChar.name; }
   $('#go-title').textContent = `${heroName} 倒下了`;
   dom.goStats.innerHTML = `
     <div><span>存活波数</span><b>${wave}</b></div>
@@ -4306,6 +4799,39 @@ function showGameOverPanel(reason = '') {
   dom.gameover.style.display = 'flex';
 }
 
+// ---------- 有限模式通关：解锁新角色 + 奶氏家族团圆动画 ----------
+let reunionPending = false; // 奶霸通关：先播团圆动画，结束后再显示通关面板
+let victoryUnlockMsg = '';  // 本次通关的解锁提示（写入 #vic-unlock）
+// 任一奶龙通关有限模式 → 解锁奶霸；奶霸通关 → 解锁奶凤（并触发团圆动画）
+function handleLimitedVictory() {
+  const id = selectedChar.id;
+  victoryUnlockMsg = '';
+  reunionPending = false;
+  if (id === 'boss') {
+    const isNew = unlockChar('phoenix');
+    victoryUnlockMsg = isNew ? '🔓 解锁新角色：<b>奶凤</b>（奶氏家族主母）' : '💞 奶氏家族已团圆 · <b>奶凤</b> 已可使用';
+    reunionPending = true;
+  } else if (id !== 'phoenix') {
+    if (unlockChar('boss')) victoryUnlockMsg = '🔓 解锁新角色：<b>奶霸</b>（奶氏家族掌门人）';
+  }
+}
+function showReunion() {
+  const el = $('#reunion');
+  if (!el) { showVictoryPanel(); return; }
+  showHud(false);
+  dom.revive.style.display = 'none';
+  dom.victory.style.display = 'none';
+  el.classList.add('show');
+  const btn = $('#btn-reunion-continue');
+  if (btn) { try { btn.focus(); } catch (e) { /* ignore */ } }
+}
+function closeReunion() {
+  const el = $('#reunion');
+  if (el) el.classList.remove('show');
+  reunionPending = false;
+  showVictoryPanel();
+}
+
 // 有限模式通关面板：第 20 波击败死神后展示
 function showVictoryPanel() {
   if (dom.victory && dom.victory.style.display === 'flex') return;
@@ -4313,13 +4839,15 @@ function showVictoryPanel() {
   SFX.wave();
   stopBGM();
   if (playerSprite) playerSprite.visible = true;
-  dom.hud.style.display = 'none';
+  showHud(false);
   dom.revive.style.display = 'none';
   dom.gameover.style.display = 'none';
   dom.shop.style.display = 'none';
   $('#vic-title').textContent = `🏆 ${heroName} 击败死神，通关！`;
   const vicImg = dom.victory?.querySelector('.dino-img');
-  if (vicImg) vicImg.src = `./assets/characters/${selectedChar.id}.png`;
+  if (vicImg) { vicImg.src = `./assets/characters/${selectedChar.id}.png`; vicImg.alt = selectedChar.name; }
+  const ul = $('#vic-unlock');
+  if (ul) { ul.innerHTML = victoryUnlockMsg || ''; ul.classList.toggle('show', !!victoryUnlockMsg); }
   $('#vic-stats').innerHTML = `
     <div><span>通关波数</span><b>${LIMITED_WAVES}</b></div>
     <div><span>击杀数</span><b>${kills}</b></div>
@@ -4432,7 +4960,7 @@ function succeedRevive() {
   revivesLeft--;
   state = 'playing';
   dom.revive.style.display = 'none';
-  dom.hud.style.display = 'block';
+  showHud(true);
   P.hp = Math.max(1, Math.round(maxHpTotal() * REVIVE_HP_RATIO));
   P.invuln = REVIVE_INVULN;
   P.hitSquash = 0;

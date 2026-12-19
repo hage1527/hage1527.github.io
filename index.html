@@ -113,18 +113,23 @@
     box-shadow:0 4px 0 #a86b00, 0 8px 20px rgba(255,200,60,.35);
     font-variant-numeric:tabular-nums;
   }
-  /* ---------- 底部武器栏：6 格图标槽（IMPL-FIX-02 重做） ---------- */
-  #weapon-bar { position:absolute; left:20px; bottom:18px; display:flex; flex-direction:column; align-items:flex-start; gap:7px; }
-  #weapon-hint { font-size:12px; font-weight:700; color:#a9bcd0; opacity:.72; letter-spacing:.3px; text-shadow:0 1px 3px #000; padding-left:4px; }
+  /* ---------- 武器栏：移出游戏舞台，固定在屏幕最左侧的竖排侧栏（不挡视野） ---------- */
+  #weapon-bar {
+    position:fixed; left:4px; top:50%; transform:translateY(-50%);
+    display:none; flex-direction:column; align-items:center; gap:6px;
+    z-index:30; pointer-events:none; max-height:98vh;
+  }
+  #weapon-bar.show { display:flex; }
+  #weapon-hint { display:none; } /* 侧栏空间有限：悬停图标仍可看详情 */
   #weapon-list {
-    --slot:54px;
-    display:grid; grid-template-columns:repeat(6,var(--slot)); gap:8px; padding:8px;
-    background:rgba(8,14,20,.55); border:1px solid rgba(255,255,255,.08); border-radius:16px;
+    --slot:44px;
+    display:grid; grid-template-columns:var(--slot); gap:5px; padding:6px;
+    background:rgba(8,14,20,.72); border:1px solid rgba(255,255,255,.1); border-radius:14px;
     backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
-    box-shadow:0 6px 18px rgba(0,0,0,.35);
+    box-shadow:0 6px 18px rgba(0,0,0,.4);
   }
   .wslot {
-    position:relative; width:var(--slot); height:var(--slot); border-radius:12px;
+    position:relative; width:var(--slot); height:var(--slot); border-radius:11px;
     background:linear-gradient(160deg,#1d2a36,#0f1820);
     border:2px solid var(--tb,#9fb3c8);
     display:flex; align-items:center; justify-content:center;
@@ -135,14 +140,14 @@
   .wslot.tier-3 { box-shadow:inset 0 0 10px rgba(0,0,0,.45), 0 0 9px var(--tg,rgba(192,132,255,.5)); }
   .wslot.tier-4 { box-shadow:inset 0 0 10px rgba(0,0,0,.45), 0 0 13px var(--tg,rgba(255,176,46,.65)); }
   .wslot .wslot-tier {
-    position:absolute; left:4px; top:2px; font-size:12px; line-height:1; font-weight:900;
+    position:absolute; left:3px; top:2px; font-size:12px; line-height:1; font-weight:900;
     letter-spacing:-2px; color:var(--tb,#9fb3c8); text-shadow:0 1px 2px rgba(0,0,0,.8); pointer-events:none;
   }
   .wslot::before { /* 顶部 3px 类别色细条 */
-    content:''; position:absolute; left:10px; right:10px; top:0; height:3px;
+    content:''; position:absolute; left:8px; right:8px; top:0; height:3px;
     border-radius:0 0 3px 3px; background:var(--c,#9fb3c8); opacity:.9;
   }
-  .wslot .wslot-icon { font-size:24px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+  .wslot .wslot-icon { font-size:21px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
   .wslot .wslot-lv {
     position:absolute; right:2px; bottom:1px; min-width:15px; text-align:center;
     font-size:12px; font-weight:900; line-height:14px; padding:0 3px; border-radius:6px;
@@ -154,11 +159,24 @@
     box-shadow:none; cursor:default; pointer-events:none;
   }
   .wslot.empty::before { display:none; }
-  .wslot.empty .wslot-icon { font-size:18px; color:rgba(255,255,255,.26); font-weight:400; filter:none; }
-  @media (max-width:660px) {
-    #weapon-list { --slot:44px; gap:5px; padding:6px; border-radius:14px; }
-    .wslot::before { left:8px; right:8px; }
-    .wslot .wslot-icon { font-size:19px; }
+  .wslot.empty .wslot-icon { font-size:17px; color:rgba(255,255,255,.26); font-weight:400; filter:none; }
+  /* 侧栏内羁绊徽章：竖排窄胶囊（宽度与武器格一致；完整档位见悬停 title） */
+  #weapon-bar #synergy-list { flex-direction:column; align-items:center; gap:4px; }
+  #weapon-bar .synergy-badge {
+    width:56px; height:auto; flex-direction:column; justify-content:center; gap:1px; padding:4px 2px;
+    border-radius:10px; font-size:12px; line-height:1.15; text-align:center; white-space:normal;
+  }
+  #weapon-bar .synergy-badge .sn { display:none; }
+  /* 窄屏（<1100px）：舞台两侧留白放不下侧栏 → 回退为屏幕左下角横排紧凑条 */
+  @media (max-width:1100px) {
+    #weapon-bar { left:8px; top:auto; bottom:8px; transform:none; align-items:flex-start; }
+    #weapon-list { --slot:40px; grid-template-columns:repeat(6,var(--slot)); gap:4px; padding:5px; border-radius:12px; }
+    .wslot::before { left:7px; right:7px; }
+    .wslot .wslot-icon { font-size:18px; }
+    .wslot.empty .wslot-icon { font-size:15px; }
+    #weapon-bar #synergy-list { flex-direction:row; flex-wrap:wrap; align-items:center; }
+    #weapon-bar .synergy-badge { width:auto; height:24px; flex-direction:row; gap:5px; padding:0 8px; border-radius:8px; }
+    #weapon-bar .synergy-badge .sn { display:inline; }
   }
   /* 商店内已拥有武器 chip（保持原样式） */
   .wchip {
@@ -196,6 +214,15 @@
     color:#ffe066;
   }
   #perk-chip b { color:#fff; }
+  /* 自动性能模式提示（HUD 右上角小图标，仅低帧率时出现） */
+  #perf-badge {
+    position:absolute; top:76px; right:14px; display:none; align-items:center; gap:4px;
+    font-size:12px; font-weight:800; line-height:1; color:#ffe066; background:rgba(8,14,20,.76);
+    border:1px solid rgba(255,224,102,.55); border-radius:999px; padding:5px 10px;
+    text-shadow:0 1px 2px #000; z-index:6;
+  }
+  #perf-badge.on { display:inline-flex; }
+  #perf-badge span { font-size:12px; }
   #banner {
     position:absolute; top:22%; left:50%; transform:translateX(-50%);
     font-size:34px; font-weight:900; color:#ffd93d; text-shadow:0 4px 0 #a86b00,0 6px 18px #000;
@@ -229,6 +256,163 @@
   @media (max-width:660px) {
     #perk-chip { left:20px; right:12px; bottom:138px; max-width:none; font-size:12px; padding:6px 10px; border-radius:12px; line-height:1.5; }
     #joystick { bottom:200px; }
+  }
+
+  /* ---------- 奶氏家族团圆动画（奶霸通关有限模式后播放） ---------- */
+  #reunion {
+    position:absolute; inset:0; display:none; z-index:20; overflow:hidden;
+    background:radial-gradient(ellipse at 50% 38%, #2a4266 0%, #122033 46%, #060b12 100%);
+  }
+  #reunion.show { display:block; }
+  .ru-stage { position:absolute; inset:0; overflow:hidden; }
+  .ru-glow {
+    position:absolute; left:50%; top:46%; width:420px; height:420px; margin:-210px 0 0 -210px; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,224,150,.34) 0%, rgba(255,224,150,.1) 42%, rgba(255,224,150,0) 70%);
+    animation:ruGlow 2.4s ease-out 2.2s both;
+  }
+  .ru-actor {
+    position:absolute; left:50%; bottom:48%; height:150px; width:auto; object-fit:contain; opacity:0;
+    filter:drop-shadow(0 10px 16px rgba(0,0,0,.6));
+  }
+  .ru-boss { animation:ruWalkL 1.3s cubic-bezier(.22,.9,.32,1) .25s forwards; }
+  .ru-phoenix { animation:ruWalkR 1.3s cubic-bezier(.22,.9,.32,1) 1.45s forwards; }
+  @keyframes ruWalkL {
+    0% { opacity:0; transform:translateX(calc(-50% - 44vw)) scale(.92); }
+    18% { opacity:1; }
+    100% { opacity:1; transform:translateX(calc(-50% - 80px)) scale(1); }
+  }
+  @keyframes ruWalkR {
+    0% { opacity:0; transform:translateX(calc(-50% + 44vw)) scale(.92); }
+    18% { opacity:1; }
+    100% { opacity:1; transform:translateX(calc(-50% + 80px)) scale(1); }
+  }
+  .ru-kid {
+    --k:1; position:absolute; left:50%; bottom:var(--yb, 35%); height:76px; width:auto; object-fit:contain; opacity:0;
+    filter:drop-shadow(0 8px 12px rgba(0,0,0,.55));
+    animation:ruPop .8s cubic-bezier(.2,1.5,.4,1) calc(2.85s + var(--d, 0s)) forwards;
+  }
+  @keyframes ruPop {
+    0% { opacity:0; transform:translateX(calc(-50% + var(--dx) * var(--k))) translateY(26px) scale(.35); }
+    62% { opacity:1; transform:translateX(calc(-50% + var(--dx) * var(--k))) translateY(-10px) scale(1.12); }
+    100% { opacity:1; transform:translateX(calc(-50% + var(--dx) * var(--k))) translateY(0) scale(1); }
+  }
+  .ru-heart {
+    position:absolute; left:50%; bottom:66%; font-size:56px; opacity:0; line-height:1;
+    animation:ruHeart .9s ease-out 2.75s forwards, ruBeat 1.2s ease-in-out 3.65s infinite;
+  }
+  @keyframes ruHeart {
+    0% { opacity:0; transform:translateX(-50%) scale(.2); }
+    55% { opacity:1; transform:translateX(-50%) scale(1.35); }
+    100% { opacity:1; transform:translateX(-50%) scale(1); }
+  }
+  @keyframes ruBeat { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.16); } }
+  @keyframes ruGlow { 0% { opacity:0; transform:scale(.6); } 100% { opacity:1; transform:scale(1); } }
+  .ru-text {
+    position:absolute; left:0; right:0; bottom:4%; display:flex; flex-direction:column; align-items:center; gap:8px;
+    text-align:center; padding:0 14px;
+  }
+  .ru-title {
+    font-size:40px; font-weight:900; letter-spacing:4px; color:#ffd93d;
+    text-shadow:0 4px 0 #a86b00, 0 8px 22px rgba(0,0,0,.7);
+    opacity:0; animation:ruFadeUp .7s ease-out 3.5s forwards;
+  }
+  .ru-sub {
+    font-size:15px; font-weight:700; color:#e6eef7; text-shadow:0 2px 6px #000;
+    opacity:0; animation:ruFadeUp .7s ease-out 3.9s forwards;
+  }
+  .ru-btn { opacity:0; animation:ruFadeUp .6s ease-out .8s forwards; margin-top:4px; }
+  @keyframes ruFadeUp { 0% { opacity:0; transform:translateY(14px); } 100% { opacity:1; transform:translateY(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    #reunion .ru-actor, #reunion .ru-kid, #reunion .ru-heart, #reunion .ru-glow,
+    #reunion .ru-title, #reunion .ru-sub, #reunion .ru-btn { animation:none !important; opacity:1 !important; }
+    #reunion .ru-boss { transform:translateX(calc(-50% - 80px)); }
+    #reunion .ru-phoenix { transform:translateX(calc(-50% + 80px)); }
+    #reunion .ru-kid { transform:translateX(calc(-50% + var(--dx) * var(--k))); }
+    #reunion .ru-heart { transform:translateX(-50%); }
+  }
+  @media (max-width:820px) {
+    .ru-actor { height:104px; bottom:48%; }
+    .ru-kid { --k:.5; height:56px; }
+    .ru-heart { font-size:40px; bottom:66%; }
+    .ru-title { font-size:28px; letter-spacing:2px; }
+    .ru-sub { font-size:12px; }
+  }
+  #vic-unlock {
+    margin:2px auto 8px; max-width:100%; font-size:14px; font-weight:800; color:#7dff9b;
+    background:rgba(125,255,155,.1); border:1px dashed rgba(125,255,155,.5); border-radius:10px; padding:6px 12px;
+    display:none;
+  }
+  #vic-unlock.show { display:block; }
+  #vic-unlock b { color:#fff; }
+
+  /* ---------- 商店折扣券（小概率刷新，悬浮右上角，不占布局高度） ---------- */
+  #shop .shop-panel { position:relative; }
+  #shop-coupon {
+    position:absolute; top:10px; right:12px; display:none; align-items:center; gap:6px; cursor:pointer;
+    background:linear-gradient(180deg,#ffe9a8,#ffcf5c); color:#5a3a00; border:2px solid #fff7d6;
+    border-radius:12px; padding:4px 10px; font-size:12px; font-weight:900; line-height:1.25;
+    box-shadow:0 4px 10px rgba(0,0,0,.35); z-index:3; max-width:44%; text-align:left;
+  }
+  #shop-coupon:hover { filter:brightness(1.06); }
+  #shop-coupon.disabled { filter:grayscale(.65); opacity:.72; cursor:not-allowed; }
+  #shop-coupon .cp-txt { display:flex; flex-direction:column; }
+  #shop-coupon .cp-txt b { font-size:12px; }
+  #shop-coupon .cp-txt i { font-style:normal; font-size:12px; font-weight:700; opacity:.85; }
+  #shop-coupon .cp-price { font-size:13px; font-weight:900; white-space:nowrap; }
+  @media (max-width:820px) {
+    #shop-coupon { top:6px; right:6px; max-width:46%; padding:3px 6px; gap:4px; }
+    #shop-coupon .cp-txt i { display:none; }
+  }
+
+  /* ---------- 怪物宝箱抽奖动画 ---------- */
+  #chest {
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:16; overflow:hidden;
+    background:rgba(8,14,20,.86); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  }
+  #chest.show { display:flex; }
+  .chest-panel {
+    position:relative; width:min(560px,94%); padding:22px 24px 18px; text-align:center; overflow:hidden;
+    border-radius:22px; border:3px solid #ffcf5c;
+    background:linear-gradient(165deg,#2a1c3e,#1a1226);
+    box-shadow:0 16px 50px rgba(0,0,0,.6), inset 0 0 40px rgba(255,207,92,.12);
+  }
+  .chest-title { font-size:24px; font-weight:900; color:#ffd93d; text-shadow:0 3px 0 #a86b00; letter-spacing:2px; }
+  .chest-sub { font-size:13px; color:#c7d4e0; margin:4px 0 8px; line-height:1.5; }
+  .chest-roll { position:relative; height:92px; display:flex; align-items:center; justify-content:center; gap:16px; margin:4px 0 2px; }
+  .chest-roll .cr-ico { font-size:52px; line-height:1; filter:drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+  .chest-roll .cr-num {
+    font-size:62px; font-weight:900; line-height:1; color:#ffe066; min-width:74px; text-align:left;
+    text-shadow:0 4px 0 #a86b00, 0 0 18px rgba(255,224,102,.6); font-variant-numeric:tabular-nums;
+  }
+  .chest-roll.rolling .cr-ico, .chest-roll.rolling .cr-num { animation:crShake .12s linear infinite; }
+  @keyframes crShake { 0%,100% { transform:translateY(-2px) scale(1); } 50% { transform:translateY(2px) scale(1.07); } }
+  .chest-roll.done .cr-ico, .chest-roll.done .cr-num { animation:crPop .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes crPop { 0% { transform:scale(.5); } 60% { transform:scale(1.28); } 100% { transform:scale(1); } }
+  .chest-result { min-height:54px; font-size:15px; font-weight:800; color:#fff; line-height:1.55; }
+  .chest-result b { color:#ffe066; font-size:17px; }
+  .chest-result .cr-gain { color:#7dff9b; }
+  .chest-result .cr-jackpot { display:block; margin-top:2px; font-size:18px; font-weight:900; color:#ffd93d; text-shadow:0 2px 0 #a86b00; letter-spacing:1px; }
+  .chest-btn { margin-top:10px; }
+  .chest-btn.hidden { visibility:hidden; }
+  #chest-fireworks { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .fw-burst { position:absolute; width:0; height:0; }
+  .fw-burst span {
+    position:absolute; left:0; top:0; width:7px; height:7px; border-radius:50%; opacity:0;
+    transform:rotate(var(--a)) translateY(0); animation:fwFly 1.15s ease-out var(--dl, 0s) forwards;
+  }
+  @keyframes fwFly {
+    0% { opacity:1; transform:rotate(var(--a)) translateY(0) scale(1.15); }
+    70% { opacity:1; }
+    100% { opacity:0; transform:rotate(var(--a)) translateY(calc(-1 * var(--r))) scale(.4); }
+  }
+  @media (max-width:820px) {
+    .chest-panel { padding:16px 14px 14px; }
+    .chest-title { font-size:20px; }
+    .chest-sub { font-size:12px; }
+    .chest-roll { height:76px; }
+    .chest-roll .cr-ico { font-size:42px; }
+    .chest-roll .cr-num { font-size:50px; min-width:62px; }
+    .chest-result { font-size:13px; }
   }
 
   /* ---------- 通用遮罩 ---------- */
@@ -423,6 +607,19 @@
     box-shadow:0 0 14px rgba(255,207,92,.35), inset 0 0 18px rgba(255,207,92,.12);
   }
   .char-card.boss-card .cl { color:#ffcf5c; font-weight:900; }
+  /* 未解锁角色：剪影 + 锁，不可选中，技能隐藏 */
+  .char-card.locked, .char-card.locked.boss-card {
+    cursor:not-allowed; border-color:#3a4a5a; box-shadow:none;
+    background:linear-gradient(165deg,#1a2530,#121a24);
+  }
+  .char-card.locked:hover { transform:none; border-color:#3a4a5a; }
+  .char-card.locked img { filter:grayscale(1) brightness(.42) blur(2px); }
+  .char-card.locked .cn { color:#8fa3b5; }
+  .char-card.locked .cl { color:#8fa3b5; font-weight:700; }
+  .sel-skill-box.locked { border-style:dashed; border-color:#5a6c7e; background:rgba(0,0,0,.2); }
+  .sel-skill-box.locked .sel-skill-name { color:#9fb3c8; }
+  .sel-skill-box.locked .sel-skill-desc { color:#9fb3c8; }
+  .sel-hero-img.locked { filter:grayscale(1) brightness(.45) blur(2px); }
   .sel-form { margin-top:14px; display:flex; align-items:center; justify-content:center; gap:12px; }
   .sel-form label { font-size:14px; color:#c7d4e0; }
   #hero-name-input {
@@ -778,11 +975,8 @@
     .pause-btn { padding:4px 7px; font-size:12px; border-radius:9px; gap:3px; }
     .pause-btn .pi { font-size:12px; }
     #banner { font-size:22px; top:26%; }
-    #weapon-bar { left:10px; bottom:10px; gap:5px; }
-    #weapon-hint { font-size:12px; padding-left:2px; }
-    #weapon-list { --slot:44px; gap:5px; padding:6px; border-radius:14px; }
-    .wslot::before { left:8px; right:8px; }
-    .wslot .wslot-icon { font-size:19px; }
+    #weapon-bar { left:8px; bottom:8px; gap:4px; }
+    #weapon-list { --slot:40px; }
     #perk-chip { left:10px; right:10px; bottom:150px; max-width:none; font-size:12px; padding:6px 9px; border-radius:12px; line-height:1.5; }
     #joystick { left:12px; bottom:206px; }
     /* 主菜单 */
@@ -961,11 +1155,7 @@
       </div>
     </div>
     <div id="banner"></div>
-    <div id="weapon-bar">
-      <div id="weapon-hint">悬停图标看详情 · 边框/星级 = 武器级别 · 顶条色 = 类别</div>
-      <div id="weapon-list"></div>
-      <div id="synergy-list"></div>
-    </div>
+    <div id="perf-badge" title="检测到帧率偏低，已自动降低特效负载（命中粒子 / 飘字减半 / 关闭震屏），帧率恢复后自动退出"><span>⚡</span>性能模式</div>
     <div id="perk-chip"></div>
   </div>
 
@@ -979,14 +1169,15 @@
     <div class="panel">
       <div class="menu-layout">
         <aside class="menu-side menu-left">
-          <h3>📖 玩法说明</h3>
+          <h3>📖 剧情与玩法</h3>
           <p class="desc">
-            奶龙被丢进了怪物竞技场！<br>
-            从 <b>10 位伙伴 + 隐藏奶霸</b> 中挑一只，给它起名字。<br>
-            <b>移动</b>躲避、<b>自动攻击</b>清怪、吃掉落物<b>升级</b>。<br>
-            每波结束进<b>商店</b>用 💎 买武器/出售换钱，凑齐<b>同类羁绊</b>。<br>
-            大关卡有<b>三款不同小 Boss</b>，终极 Boss 是 <b>☠ 死神</b>。<br>
-            有限模式 20 波击败死神即通关；无限模式每 20 波死神再临。
+            奶氏家族主母<b>奶凤</b>为寻找失落的宝物，迷失在怪物深渊；<br>
+            掌门人<b>奶霸</b>孤身前去营救，却一去不复返……<br>
+            从 12 只奶龙 + 4 位伙伴中挑一只，给它起名字，杀进深渊！<br>
+            <b>任一奶龙通关有限模式</b> → 解锁掌门人<b>奶霸</b>；<br>
+            <b>奶霸通关</b> → 解锁主母<b>奶凤</b>，并触发<b>奶氏家族团圆</b>！<br>
+            <b>移动</b>躲避、<b>自动攻击</b>清怪、吃掉落物<b>升级</b>，每波结束进<b>商店</b>买武器/凑羁绊。<br>
+            大关卡有<b>三款小 Boss</b>，终极 Boss 是 <b>☠ 死神</b>。
           </p>
         </aside>
         <div class="menu-main">
@@ -1099,7 +1290,7 @@
   <div id="select" class="overlay">
     <div class="panel">
       <h2>选择你的奶龙</h2>
-      <div class="sel-sub">每个角色都有专属造型与特色技能 · 选好后可以给它起个名字 <span style="color:#7ee0ff">（16 只：12 奶龙 + 4 联动伙伴 · v20261219）</span></div>
+      <div class="sel-sub">每个角色都有专属造型与特色技能 · 选好后可以给它起个名字 <span style="color:#7ee0ff">（16 只：12 奶龙 + 4 伙伴；奶霸 / 奶凤通关有限模式解锁）</span></div>
       <div class="sel-body">
         <div class="sel-detail">
           <img id="sel-hero-img" class="sel-hero-img" alt="奶龙">
@@ -1135,6 +1326,7 @@
   <!-- 波间商店 -->
   <div id="shop" class="overlay">
     <div class="panel shop-panel">
+      <div id="shop-coupon" class="shop-coupon" role="button" tabindex="0" title="点击购买折扣券"></div>
       <h2>🛒 补给商店</h2>
       <div class="shop-sub">第 <b id="shop-wave">1</b> 波结束 · 用拾取的掉落物购买武器与强化 · 当前 💎 <b id="shop-coins">0</b></div>
       <div class="shop-info">
@@ -1185,9 +1377,49 @@
     <div class="panel">
       <img class="dino-img" src="./assets/characters/phoenix.png" alt="奶龙">
       <h1 id="vic-title" style="font-size:32px">🏆 击败死神，通关！</h1>
+      <div id="vic-unlock"></div>
       <div id="vic-stats" class="go-stats"></div>
       <button class="btn" id="btn-victory-restart">再来一局</button>
       <button class="btn btn-ghost" id="btn-victory-menu">返回主菜单</button>
+    </div>
+  </div>
+
+  <!-- 奶氏家族团圆动画（奶霸通关有限模式后播放）：奶霸 + 奶凤 + 全部 10 只小奶龙 -->
+  <div id="reunion">
+    <div class="ru-stage">
+      <div class="ru-glow"></div>
+      <img class="ru-actor ru-boss" src="./assets/characters/boss.png" alt="奶霸">
+      <img class="ru-actor ru-phoenix" src="./assets/characters/phoenix.png" alt="奶凤">
+      <!-- 后排 5 只 -->
+      <img class="ru-kid" style="--dx:-240px;--yb:35%;--d:.00s" src="./assets/characters/eat.png" alt="">
+      <img class="ru-kid" style="--dx:-120px;--yb:36%;--d:.10s" src="./assets/characters/thanks.png" alt="">
+      <img class="ru-kid" style="--dx:0px;--yb:35%;--d:.20s" src="./assets/characters/night.png" alt="">
+      <img class="ru-kid" style="--dx:120px;--yb:36%;--d:.10s" src="./assets/characters/best.png" alt="">
+      <img class="ru-kid" style="--dx:240px;--yb:35%;--d:.00s" src="./assets/characters/miss.png" alt="">
+      <!-- 前排 5 只 -->
+      <img class="ru-kid" style="--dx:-180px;--yb:23%;--d:.30s" src="./assets/characters/mua.png" alt="">
+      <img class="ru-kid" style="--dx:-90px;--yb:22%;--d:.40s" src="./assets/characters/fist.png" alt="">
+      <img class="ru-kid" style="--dx:0px;--yb:23%;--d:.50s" src="./assets/characters/satchel.png" alt="">
+      <img class="ru-kid" style="--dx:90px;--yb:22%;--d:.40s" src="./assets/characters/starlight.png" alt="">
+      <img class="ru-kid" style="--dx:180px;--yb:23%;--d:.30s" src="./assets/characters/picnic.png" alt="">
+      <div class="ru-heart">💖</div>
+      <div class="ru-text">
+        <div class="ru-title">奶氏家族 · 团圆</div>
+        <div class="ru-sub">奶霸救回了迷失在怪物深渊的主母奶凤，十只小奶龙欢呼雀跃，奶氏家族终于团聚！</div>
+        <button class="btn ru-btn" id="btn-reunion-continue" type="button">继续 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 怪物宝箱抽奖（击杀小 Boss 掉落，打开后播放） -->
+  <div id="chest">
+    <div class="chest-panel">
+      <div id="chest-fireworks"></div>
+      <div class="chest-title">🎁 怪物宝箱</div>
+      <div class="chest-sub">随机一只已拥有武器提升 1–3 级（1 最低 · 3 最高，最高放烟花庆祝）</div>
+      <div class="chest-roll" id="chest-roll"><span class="cr-ico" id="chest-ico">🥟</span><span class="cr-num" id="chest-num">?</span></div>
+      <div class="chest-result" id="chest-result"></div>
+      <button class="btn chest-btn hidden" id="btn-chest-ok" type="button">收下 ▶</button>
     </div>
   </div>
 
@@ -1219,6 +1451,13 @@
     <div class="hint">正在召唤奶龙...</div>
   </div>
 </div><!-- /#stage -->
+
+  <!-- 武器栏：舞台外最左侧竖排侧栏（不遮挡战斗画面）；窄屏回退为左下角横排条 -->
+  <div id="weapon-bar">
+    <div id="weapon-hint">悬停图标看详情 · 边框/星级 = 武器级别 · 顶条色 = 类别</div>
+    <div id="weapon-list"></div>
+    <div id="synergy-list"></div>
+  </div>
 
   <script type="module" src="./src/game.js?v=20261219"></script>
 </body>

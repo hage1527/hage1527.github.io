@@ -809,6 +809,37 @@ export function makeGiftBox() {
   return c;
 }
 
+// 怪物宝箱（击杀小 Boss 掉落）：暗紫箱体 + 金边 + 尖角 + 发光锁孔，拾取后触发武器升级抽奖
+export function makeMonsterChest() {
+  const c = new Container();
+  const g = new Graphics();
+  // 底影
+  g.ellipse(0, 17, 22, 6).fill({ color: 0x000000, alpha: 0.3 });
+  // 箱身
+  g.roundRect(-20, -6, 40, 24, 6).fill(0x5b2a6e).stroke({ width: 2.6, color: 0x24102e });
+  g.roundRect(-17, -3, 34, 7, 3).fill({ color: 0xffffff, alpha: 0.12 });
+  // 箱盖（弧顶）
+  g.roundRect(-22, -17, 44, 13, 6).fill(0x7b3a94).stroke({ width: 2.6, color: 0x24102e });
+  // 金色包边与竖带
+  g.rect(-22, -6, 44, 4).fill(0xffcf5c);
+  g.rect(-4, -17, 8, 35).fill({ color: 0xffcf5c, alpha: 0.9 });
+  // 锁孔
+  g.circle(0, 2, 6.5).fill(0xffe066).stroke({ width: 1.8, color: 0x7a4a00 });
+  g.circle(0, 1, 2.4).fill(0x3a1b4a);
+  g.rect(-1.2, 1, 2.4, 4).fill(0x3a1b4a);
+  // 怪物尖角
+  g.poly([-20, -17, -14, -29, -7, -17]).fill(0xff6b6b).stroke({ width: 2.2, color: 0x24102e });
+  g.poly([20, -17, 14, -29, 7, -17]).fill(0xff6b6b).stroke({ width: 2.2, color: 0x24102e });
+  // 发光双眼
+  g.circle(-9, -11, 2.4).fill(0xfff3b0);
+  g.circle(9, -11, 2.4).fill(0xfff3b0);
+  // 角标闪光
+  g.poly([17, -28, 18.6, -24.4, 22.2, -22.8, 18.6, -21.2, 17, -17.6, 15.4, -21.2, 11.8, -22.8, 15.4, -24.4])
+    .fill({ color: 0xfff3b0, alpha: 0.95 });
+  c.addChild(g);
+  return c;
+}
+
 // 血条（跟随敌人）：40×6（Boss 更宽），黑底 + 1px 白边 + 三档填充色；
 // 默认隐藏，普通怪仅在受伤后 2 秒显示，精英/Boss 常驻。
 export function makeHpBar(width = 40, height = 6) {
