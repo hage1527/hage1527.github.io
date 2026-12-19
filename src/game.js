@@ -52,7 +52,7 @@ const P = {
   level: 1, xp: 0, xpNext: XP_NEXT_BASE,
   invuln: 0, facing: 1, hitSquash: 0, god: false, freezeT: 0, burnT: 0, burnAcc: 0,
   weapons: {}, // key -> { level, cd, paid? }
-  mods: { extraShots: 0, bounce: 0, pierceBonus: 0, reflect: 0, lifesteal: 0, maxHpBonus: 0 }, // 商店特殊技能：多重 / 弹射 / 贯通 / 反弹 / 吸血 / 生命上限
+  mods: { extraShots: 0, bounce: 0, pierceBonus: 0, reflect: 0, lifesteal: 0, maxHpBonus: 0, shield: 0 }, // 商店特殊技能：多重 / 弹射 / 贯通 / 反弹 / 吸血 / 生命上限 / 圣盾
 };
 
 // 武器定义：6 大类别 × 5 把 = 30 把。
@@ -121,12 +121,12 @@ const WEAPONS = {
   phoenixWing: { name: '涅槃圣羽', desc: '放射十枚圣光羽刃（穿透 2 · 灼烧）', icon: '🕊️', baseCd: 2.6, dmg: 18, cat: 'unique', shape: 'feather', behavior: 'ring', count: 10, pierce: 2, burn: true, speed: 265, range: 400, tier: 3 },
   // —— 传说武器（tier 4，第 4 波结束后的商店解锁；武器栏满时可替换掉级别更低的武器）——
   // 传说 invested：金色光环弹体 + 命中爆闪 + 闪电链；每持有一把全武器伤害 +18%、暴击 +5%（最多 3 把）
-  dragoncannon: { name: '龙息重炮', desc: '【传说】三连追踪龙焰重弹贯穿敌群（穿透 4）· 金环龙焰 + 闪电链', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'dragonfire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 620, tier: 4 },
-  tsunami:  { name: '灭世海啸', desc: '【传说】十道巨浪席卷四周并减速（穿透 3）· 金环海啸 + 闪电链', icon: '🌊', baseCd: 1.7, dmg: 26, cat: 'bubble', shape: 'wave', behavior: 'ring', count: 10, pierce: 3, slow: true, speed: 230, range: 400, tier: 4 },
-  volcano:  { name: '熔岩天罚', desc: '【传说】天降熔岩巨坑范围爆炸并灼烧 · 金环天罚 + 闪电链', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', impact: 'lava', burn: true, range: 580, tier: 4 },
-  axe:      { name: '龙神裂天斧', desc: '【传说】六道巨斧风刃横扫前方（穿透 4）· 金环裂天 + 闪电链', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'axe', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 520, tier: 4 },
-  kirin:    { name: '星界麒麟', desc: '【传说】四只追踪麒麟圣火撕咬敌人（穿透 2）· 金环圣火 + 闪电链', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'kirin', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 600, tier: 4 },
-  genesis:  { name: '创世星环', desc: '【传说】十二枚创世星弹爆发席卷四周（穿透 2）· 金环星弹 + 闪电链', icon: '💫', baseCd: 1.8, dmg: 30, cat: 'unique', shape: 'star', behavior: 'ring', count: 12, pierce: 2, speed: 300, range: 420, tier: 4 },
+  dragoncannon: { name: '龙息重炮', desc: '【传说】三连追踪龙焰重弹贯穿敌群（穿透 4）· 金环龙焰 + 闪电链 · 满级觉醒：龙焰击落敌方弹幕，命中引发爆炸', icon: '🐲', baseCd: 1.5, dmg: 60, cat: 'missile', shape: 'dragonfire', behavior: 'aim', count: 3, pierce: 4, homing: 2.2, speed: 400, range: 620, tier: 4 },
+  tsunami:  { name: '灭世海啸', desc: '【传说】十道巨浪席卷四周并减速（穿透 3）· 金环海啸 + 闪电链 · 满级觉醒：巨浪 14 道、减速持续翻倍', icon: '🌊', baseCd: 1.7, dmg: 26, cat: 'bubble', shape: 'wave', behavior: 'ring', count: 10, pierce: 3, slow: true, speed: 230, range: 400, tier: 4 },
+  volcano:  { name: '熔岩天罚', desc: '【传说】天降熔岩巨坑范围爆炸并灼烧 · 金环天罚 + 闪电链 · 满级觉醒：周身熔岩圈持续灼烧', icon: '🌋', baseCd: 2.2, dmg: 180, cat: 'element', shape: 'fire', behavior: 'meteor', impact: 'lava', burn: true, range: 580, tier: 4 },
+  axe:      { name: '龙神裂天斧', desc: '【传说】六道巨斧风刃横扫前方（穿透 4）· 金环裂天 + 闪电链 · 满级觉醒：8 道巨斧且尺寸 +30%', icon: '🪓', baseCd: 1.35, dmg: 40, cat: 'melee', shape: 'axe', behavior: 'fan', count: 6, pierce: 4, speed: 360, range: 520, tier: 4 },
+  kirin:    { name: '星界麒麟', desc: '【传说】四只追踪麒麟圣火撕咬敌人（穿透 2）· 金环圣火 + 闪电链 · 满级觉醒：撕咬附加 3.5 秒圣火灼烧', icon: '🦄', baseCd: 1.2, dmg: 42, cat: 'summon', shape: 'kirin', behavior: 'aim', count: 4, pierce: 2, homing: 3.0, speed: 300, range: 600, tier: 4 },
+  genesis:  { name: '创世星环', desc: '【传说】十二枚创世星弹爆发席卷四周（穿透 2）· 金环星弹 + 闪电链 · 满级觉醒：每 12 秒创世新星清屏', icon: '💫', baseCd: 1.8, dmg: 30, cat: 'unique', shape: 'star', behavior: 'ring', count: 12, pierce: 2, speed: 300, range: 420, tier: 4 },
   // —— 扩展武器（新增 6 把，每系 1 把：沿用原有行为/射程/定价规则，形状与弹道各有区分）——
   javelin:      { name: '雷霆标枪', desc: '高速双矛贯穿一列敌人（穿透 3）', icon: '🔱', baseCd: 0.9, dmg: 20, cat: 'missile', shape: 'javelin', behavior: 'aim', count: 2, pierce: 3, speed: 480, tier: 2 },
   coral:        { name: '珊瑚弹幕', desc: '扇形喷射泡沫弹幕', icon: '🪸', baseCd: 1.2, dmg: 13, cat: 'bubble', shape: 'bubble', behavior: 'fan', count: 4, speed: 280, tier: 2 },
@@ -276,6 +276,8 @@ const lateDmgMul = (w = wave) => 1 + LATE_DMG_STEP * Math.max(0, w - LATE_DMG_FR
 // 且所有传说弹体附带金色光环与一次闪电链——与普通武器拉开质的差距。
 const legendaryCount = () => Object.keys(P.weapons || {}).filter(k => weaponTier(WEAPONS[k]) === 4).length;
 const legendaryStacks = () => Math.min(3, legendaryCount());
+// 传说武器满级觉醒：Lv.6 时激活专属特效（见 updateWeapons / updateProjectiles / updateShield）
+const isAwakened = (key) => { const w = P.weapons && P.weapons[key]; return !!w && w.level >= 6 && weaponTier(WEAPONS[key]) === 4; };
 const dmgMul = () => P.damage * (1 + (synergyCache.bonus.damage || 0)) * (1 + legendaryStacks() * 0.18) * (rageT > 0 ? RAGE_MUL : 1) * earlyDmgMul() * lateDmgMul();
 const rateMul = () => P.fireRate * (1 + (synergyCache.bonus.fireRate || 0)) * earlyRateMul();
 // 暴击率封顶 90%（P0-2）：避免冠军 25% + 元素 35% + 传说 15% + 多张致命一击叠加到 ≥100%，
@@ -459,7 +461,7 @@ let enemyShots = [];
 const SHOT_R = { darkOrb: 11, rock: 11, fireball: 12, ice: 11 };
 
 // ---------- 商店特殊技能（多重射击 / 弹射 / 贯通） ----------
-const MOD_CAP = { extraShots: 4, bounce: 8, pierceBonus: 3, reflect: 3, lifesteal: 3, maxHpBonus: 3 };
+const MOD_CAP = { extraShots: 4, bounce: 8, pierceBonus: 3, reflect: 3, lifesteal: 3, maxHpBonus: 3, shield: 3 };
 
 // ---------- 可破坏建筑与礼物（IMPL-FIX-04；2026-12-19 改为概率掉落 + 新增大宅/风车） ----------
 // 每波开始在地图随机生成 10–14 个建筑（避开玩家 180px、彼此间距 ≥60px、不阻挡移动，只可被攻击破坏）。
@@ -654,6 +656,13 @@ async function boot() {
       waveStats: (w = wave) => buildWaveStats(w),
       weaponPrice: (k, w = wave, lv = 1) => weaponPrice(k, w, lv),
       mergePrice: (k, lv) => weaponPrice(k, wave, lv),
+      // 传说觉醒调试：把武器直接升至 Lv.6（isAwakened 生效）/ 预充能创世新星 / 圣盾立即触发
+      awaken: (k) => { const w = P.weapons[k]; if (w) w.level = 6; return isAwakened(k); },
+      removeWeapon: (k) => removeWeapon(k),
+      setMod: (stat, v) => { if (stat in P.mods) P.mods[stat] = Math.max(0, Math.min(MOD_CAP[stat] || 9, v)); return P.mods[stat]; },
+      primeNova: (k = 'genesis') => { const w = P.weapons[k]; if (w) w._novaT = 99; },
+      primeShield: () => { P._shieldT = 0; },
+      spawnShotAt: (kind = 'orb', ox = 200, oy = 0, ang = Math.PI) => { spawnEnemyShot(kind, P.x + ox, P.y + oy, ang, 120, 10, 9, 420); return enemyShots.length; },
       weaponInfo: (k) => ({ key: k, name: WEAPONS[k]?.name || '', desc: WEAPONS[k]?.desc || '', pierce: WEAPONS[k]?.pierce || 1, behavior: WEAPONS[k]?.behavior || '', tier: weaponTier(WEAPONS[k]), legendary: weaponTier(WEAPONS[k]) === 4, cat: WEAPONS[k]?.cat || '' }),
       spawnGiftAt: (kind, ox = 0, oy = 0) => {
         const k = GIFT_TABLE.some(g => g.kind === kind) ? kind : rollGiftKind();
@@ -1100,6 +1109,36 @@ function clearEnemyShots() {
     if (s.sp && !s.sp.destroyed) { if (s.sp.parent) s.sp.parent.removeChild(s.sp); s.sp.destroy(); }
   }
   enemyShots = [];
+}
+// 圣盾协议（商店特殊技能）：周期展开屏障，摧毁周围敌方弹幕
+// Lv1 半径 110 / 冷却 8s；每层 +40 半径、-1s 冷却（Lv3：半径 190 / 冷却 6s）
+function updateShield(dt) {
+  const lv = P.mods.shield || 0;
+  if (!lv) return;
+  P._shieldT = (P._shieldT == null ? 0 : P._shieldT) - dt;
+  if (P._shieldT > 0) return;
+  P._shieldT = Math.max(3, 8 - (lv - 1));
+  const rr = 110 + (lv - 1) * 40;
+  let n = 0;
+  for (let i = enemyShots.length - 1; i >= 0; i--) {
+    const s = enemyShots[i];
+    if (dist2(s.x, s.y, P.x, P.y) > rr * rr) continue;
+    playFx('poof', s.x, s.y, { scale: 0.4, tint: 0x8fd8ff });
+    if (s.sp && !s.sp.destroyed) { if (s.sp.parent) s.sp.parent.removeChild(s.sp); s.sp.destroy(); }
+    enemyShots.splice(i, 1);
+    n++;
+  }
+  const ring = new Graphics();
+  ring.circle(0, 0, rr).stroke({ width: 5, color: 0x8fd8ff, alpha: 0.6 });
+  ring.circle(0, 0, rr * 0.85).stroke({ width: 2, color: 0xffffff, alpha: 0.75 });
+  ring.position.set(P.x, P.y);
+  playCustomFx(() => ring, 0.5, (dtx, f) => {
+    const k = clamp(f.life / 0.5, 0, 1);
+    ring.alpha = 1 - k;
+    ring.scale.set(0.8 + k * 0.25);
+    return k >= 1;
+  });
+  if (n > 0) SFX.hit();
 }
 function updateEnemyShots(dt) {
   for (let i = enemyShots.length - 1; i >= 0; i--) {
@@ -1680,6 +1719,11 @@ function cleanupWorld() {
   }
   enemies = []; projectiles = []; orbs = []; effects = []; dmgTexts = []; pickups = []; structures = []; shockwaves = [];
   orbitByWeapon = {}; orbitTrackSeq = 0; orbitAngle = 0; rageT = 0;
+  for (const key in awakenFx) {
+    const g = awakenFx[key];
+    if (g && !g.destroyed) { if (g.parent) g.parent.removeChild(g); g.destroy(); }
+  }
+  awakenFx = {};
   if (playerSprite && !playerSprite.destroyed) {
     if (playerSprite.parent) playerSprite.parent.removeChild(playerSprite);
     playerSprite.destroy({ children: true });
@@ -1710,7 +1754,7 @@ function startGame() {
     damage: b.damage, fireRate: b.fireRate, pickup: b.pickup, armor: b.armor, regen: b.regen,
     level: 1, xp: 0, xpNext: XP_NEXT_BASE, invuln: 0, facing: 1, hitSquash: 0, freezeT: 0, burnT: 0, burnAcc: 0,
     weapons: { [startWeapon]: { level: 1, cd: 0, paid: weaponPrice(startWeapon, 1, 1, 1) } },
-    mods: { extraShots: 0, bounce: 0, pierceBonus: 0, reflect: 0, lifesteal: 0, maxHpBonus: 0 },
+    mods: { extraShots: 0, bounce: 0, pierceBonus: 0, reflect: 0, lifesteal: 0, maxHpBonus: 0, shield: 0 },
   });
   // 角色专属开局加成（统一只带 1 把武器）
   if (selectedChar.perk === 'satchel') P.weapons[startWeapon].level = 2; // 旅行奶龙：初始护航泡泡 Lv.2
@@ -1786,6 +1830,7 @@ function update(ticker) {
   spawnEnemies(dt);
   updateEnemies(dt);
   updateEnemyShots(dt);
+  updateShield(dt);
   updateLandmarks();
   updateStructures(dt);
   updateProjectiles(dt);
@@ -2041,6 +2086,7 @@ function movePlayer(dt) {
 
 // ---------- 武器系统 ----------
 let orbitByWeapon = {}; // key -> [环绕精灵]（带 hitAt Map：0.45s 后可再次命中）
+let awakenFx = {}; // 传说觉醒常驻视觉（熔岩天罚周身熔岩圈等），key -> Graphics
 function updateWeapons(dt) {
   for (const key in P.weapons) {
     const w = P.weapons[key];
@@ -2052,6 +2098,58 @@ function updateWeapons(dt) {
     const levelShots = Math.floor((w.level - 1) / 2);
     const extraShots = P.mods.extraShots || 0;
     const dmg = () => def.dmg * dmgMul() * levelMul;
+
+    // —— 传说觉醒（Lv.6 满级专属特效，每帧逻辑） ——
+    if (isAwakened(key)) {
+      // 创世星环：每 12 秒「创世新星」——清除全屏敌方弹幕 + 全场敌人受 60% 伤害（清屏级救援）
+      if (key === 'genesis') {
+        w._novaT = (w._novaT == null ? 0 : w._novaT) + dt;
+        if (w._novaT >= 12) {
+          w._novaT = 0;
+          for (const s of enemyShots) playFx('poof', s.x, s.y, { scale: 0.5, tint: 0xfff3b0 });
+          clearEnemyShots();
+          const nd = dmg() * 0.6;
+          for (const e of enemies) if (!e.dead) damageEnemy(e, nd, e.x, e.y, def);
+          const nova = new Graphics();
+          nova.circle(0, 0, 26).stroke({ width: 10, color: 0xffd54a, alpha: 0.8 });
+          nova.circle(0, 0, 44).stroke({ width: 3, color: 0xffffff, alpha: 0.55 });
+          nova.position.set(P.x, P.y);
+          playCustomFx(() => nova, 0.7, (dtx, f) => {
+            const k = clamp(f.life / 0.7, 0, 1);
+            nova.alpha = 1 - k;
+            nova.scale.set(1 + k * 16);
+            return k >= 1;
+          });
+          if (!reduceMotion) shake = Math.max(shake, 9);
+          spawnDmgText('✦ 创世新星', P.x, P.y - 56, 0xffd54a);
+          SFX.explode();
+        }
+      }
+      // 熔岩天罚：周身熔岩圈（半径 118）持续灼烧——0.4s 一跳 35% 伤害并点燃
+      if (key === 'volcano') {
+        w._lavaT = (w._lavaT == null ? 0 : w._lavaT) + dt;
+        let ring = awakenFx[key];
+        if (!ring || ring.destroyed) {
+          ring = awakenFx[key] = new Graphics();
+          ring.circle(0, 0, 118).fill({ color: 0xff5722, alpha: 0.07 });
+          ring.circle(0, 0, 118).stroke({ width: 3, color: 0xff5722, alpha: 0.4 });
+          ring.circle(0, 0, 96).stroke({ width: 1.5, color: 0xffc43d, alpha: 0.3 });
+          entityLayer.addChild(ring);
+        }
+        ring.position.set(P.x, P.y);
+        ring.alpha = 0.75 + 0.25 * Math.sin(elapsed * 5);
+        if (w._lavaT >= 0.4) {
+          w._lavaT = 0;
+          const ld = dmg() * 0.35;
+          for (const e of enemies) {
+            if (e.dead || dist2(P.x, P.y, e.x, e.y) > 118 * 118) continue;
+            damageEnemy(e, ld, e.x, e.y, def);
+            e.burn = Math.max(e.burn || 0, 1.6);
+            e.burnTick = Math.max(e.burnTick || 0, 0.2 * ld);
+          }
+        }
+      }
+    }
 
     // —— 环绕型 ——（hitSet 以时间戳过期：每 0.45s 可再次命中；旋转吃 rateMul）
     if (def.behavior === 'orbit') {
@@ -2123,16 +2221,28 @@ function updateWeapons(dt) {
       if (!target && def.behavior === 'aim') { w.cd = 0.15; continue; }
       // 穿透：仅 dart/bone/star/orb 在 WEAPONS 中配置 pierce，其余默认 1
       const pierce = def.pierce || 1;
-      for (let i = 0; i < count; i++) {
-        const a = aimAng + (i - (count - 1) / 2) * spread;
-        spawnProj(def.shape, P.x, P.y, a, def.speed || 340, dmg(), pierce, def, range);
+      // 传说觉醒：龙神裂天斧 6 → 8 道巨斧（扇形均摊更密）；龙息重炮弹体携带「击落敌方弹幕 + 命中爆炸」标记；
+      // 星界麒麟弹体携带「圣火灼烧」标记（命中点燃 3.5 秒）
+      const axeAwake = key === 'axe' && isAwakened(key);
+      const shootCount = count + (axeAwake ? 2 : 0);
+      let shotDef = def;
+      if (key === 'dragoncannon' && isAwakened(key)) shotDef = { ...def, antiShot: true, boomOnHit: true };
+      if (key === 'kirin' && isAwakened(key)) shotDef = { ...def, holyBurn: true };
+      for (let i = 0; i < shootCount; i++) {
+        const a = aimAng + (i - (shootCount - 1) / 2) * (axeAwake ? spread * (6 / 8) : spread);
+        const pr = spawnProj(def.shape, P.x, P.y, a, def.speed || 340, dmg(), pierce, shotDef, range);
+        if (axeAwake && pr) pr.sp.scale.set(pr.sp.scale.x * 1.3); // 觉醒巨斧尺寸 +30%（在传说 1.4× 基础上再放大）
       }
       SFX.shoot();
     } else if (def.behavior === 'ring') {
       // 环形武器：固定弹数，升级不再加弹（靠 levelMul 提伤）；每颗弹只命中 1 个目标（pierce 1）
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2 + elapsed * 0.4;
-        const shotDef = def.rainbow ? { ...def, tint: RAINBOW_COLORS[i % RAINBOW_COLORS.length] } : def;
+      // 灭世海啸觉醒：巨浪 10 → 14 道，减速持续时间翻倍（slowDur 4s）
+      const tsunamiAwake = key === 'tsunami' && isAwakened(key);
+      const ringCount = count + (tsunamiAwake ? 4 : 0);
+      for (let i = 0; i < ringCount; i++) {
+        const a = (i / ringCount) * Math.PI * 2 + elapsed * 0.4;
+        let shotDef = def.rainbow ? { ...def, tint: RAINBOW_COLORS[i % RAINBOW_COLORS.length] } : def;
+        if (tsunamiAwake) shotDef = { ...shotDef, slowDur: 4.0 };
         spawnProj(def.shape, P.x, P.y, a, def.speed || 260, dmg(), def.pierce || 1, shotDef, range);
       }
       SFX.shoot2();
@@ -2343,6 +2453,8 @@ function spawnProj(kind, x, y, ang, speed, dmg, pierce = 1, def, range = 480) {
     dmg, pierce, basePierce, life: 2.8, hit: new Set(), kind, speed, def,
     range: range || 480, travel: 0,
     homing: def?.homing || 0, burn: !!def?.burn, slow: !!def?.slow, chain: !!def?.chain || legendary,
+    // 传说觉醒标记：龙息重炮击落敌方弹幕 + 命中小爆炸 / 星界麒麟圣火灼烧 / 海啸减速持续翻倍
+    antiShot: !!def?.antiShot, boomOnHit: !!def?.boomOnHit, holyBurn: !!def?.holyBurn, slowDur: def?.slowDur || 0,
     bounce: P.mods.bounce || 0,
     target: null, rf: 0,
   };
@@ -2778,7 +2890,7 @@ function damageEnemy(e, dmg, hx, hy, def = null) {
     e.burn = Math.max(e.burn || 0, 2.5);
     e.burnTick = Math.max(e.burnTick || 0, 0.35 * burnBase);
   }
-  if (def?.slow) e.slow = Math.max(e.slow || 0, 2.0);
+  if (def?.slow) e.slow = Math.max(e.slow || 0, def?.slowDur || 2.0); // 海啸觉醒 slowDur 4s（持续翻倍）
   // 闪电链：弹射到附近另一个敌人
   if ((def?.chain || def?.tier === 4) && !e._chained) {
     let near = null, nd = 130 * 130;
@@ -2920,11 +3032,35 @@ function updateProjectiles(dt) {
       }
     }
     if (!dead) {
+      // 龙息重炮觉醒：龙焰弹击落接触到的敌方弹幕（不消耗穿透）
+      if (p.antiShot) {
+        for (let j = enemyShots.length - 1; j >= 0; j--) {
+          const s = enemyShots[j];
+          const rr = s.r + 12;
+          if (dist2(p.x, p.y, s.x, s.y) > rr * rr) continue;
+          playFx('pow', s.x, s.y, { scale: 0.45, tint: 0xffd54a });
+          if (s.sp && !s.sp.destroyed) { if (s.sp.parent) s.sp.parent.removeChild(s.sp); s.sp.destroy(); }
+          enemyShots.splice(j, 1);
+        }
+      }
       for (const e of enemies) {
         if (e.dead || p.hit.has(e.id)) continue;
         const rr = e.r + 8;
         if (dist2(p.x, p.y, e.x, e.y) > rr * rr) continue;
         damageEnemy(e, p.dmg, p.x, p.y, p.def || { burn: p.burn, slow: p.slow, chain: p.chain });
+        // 星界麒麟觉醒：撕咬点燃 3.5 秒圣火（每 0.4s 跳 50% 弹体伤害）
+        if (p.holyBurn && !e.dead) {
+          e.burn = Math.max(e.burn || 0, 3.5);
+          e.burnTick = Math.max(e.burnTick || 0, 0.5 * p.dmg);
+        }
+        // 龙息重炮觉醒：命中引发小爆炸（半径 60，50% 伤害 AOE）
+        if (p.boomOnHit) {
+          for (const e2 of enemies) {
+            if (e2.dead || e2 === e || p.hit.has(e2.id)) continue;
+            if (dist2(p.x, p.y, e2.x, e2.y) < 60 * 60) damageEnemy(e2, p.dmg * 0.5, p.x, p.y, p.def);
+          }
+          playFx('boom', p.x, p.y, { scale: 0.6, tint: 0xff9f43 });
+        }
         if (p.legendary) {
           playFx('pow', p.x, p.y, { scale: 0.55, tint: 0xffd54a });
           if (!reduceMotion) shake = Math.max(shake, 2.4);
@@ -3641,6 +3777,9 @@ const SHOP_STOCK = [
   { kind: 'mod', stat: 'lifesteal', cap: 3, step: 1, id: 'lifesteal', icon: '🩸', name: '吸血獠牙',
     desc: '击杀敌人回复 3% 最大生命（每层 +3%，最多 +3 层）', basePrice: 32, maxBuy: 1,
     apply: () => { P.mods.lifesteal = Math.min(MOD_CAP.lifesteal, P.mods.lifesteal + 1); } },
+  { kind: 'mod', stat: 'shield', cap: 3, step: 1, id: 'shield', icon: '🌀', name: '圣盾协议',
+    desc: '周期展开神圣屏障，摧毁周围敌方弹幕（每层 +40 半径、冷却 -1 秒，最多 3 层）', basePrice: 28, maxBuy: 1,
+    apply: () => { P.mods.shield = Math.min(MOD_CAP.shield, P.mods.shield + 1); } },
 ];
 let shopItems = [];
 let shopRefreshCost = 6;
@@ -4060,6 +4199,10 @@ function removeWeapon(key) {
     }
     delete orbitByWeapon[key];
   }
+  // 传说觉醒常驻视觉（熔岩圈等）随武器移除一并清理
+  const g = awakenFx[key];
+  if (g && !g.destroyed) { if (g.parent) g.parent.removeChild(g); g.destroy(); }
+  delete awakenFx[key];
   return true;
 }
 
