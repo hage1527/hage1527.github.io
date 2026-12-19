@@ -148,24 +148,26 @@ function weaponDps(def) {
   const cd = def.baseCd || (def.behavior === 'orbit' ? 0.45 : 1);
   return def.dmg * count / cd;
 }
-// ---------- 商店定价（随波次 + 主角等级上涨；中后期曲线已调缓，传说武器可升满） ----------
-// 波次系数 = 1 + 0.08*(wave-1)；等级系数 = 1 + 0.05*(level-1)（Lv.15 约 1.70×，配合第 10 波波次系数 1.72 ≈ 2.9×）
-// 新武器价 = round((20 + DPS*系数) * 波次系数 * 等级系数)：普通/稀有/史诗系数 0.55，传说武器 0.26（高 DPS 不再线性抬价）
-// 同名合成副本价 = 新武器价(wave, 当前等级 L) * (1 + 0.10*(L-1))（Lv5→6 为 1.40×，满级累计约 7.5 倍新武器价）
+// ---------- 商店定价（随波次 + 主角等级上涨；曲线温和放缓，传说武器需持续投入才能升满） ----------
+// 波次系数 = 1 + 0.14*(wave-1)；等级系数 = 1 + 0.10*(level-1)（Lv.15 约 2.40×，配合第 10 波波次系数 2.26 ≈ 5.4×）
+// 新武器价 = round((20 + DPS*系数) * 波次系数 * 等级系数)：普通/稀有/史诗系数 0.55，传说武器 0.28
+// 同名合成副本价 = 新武器价(wave, 当前等级 L) * (1 + 合成系数*(L-1))：普通 0.24（Lv5→6 为 1.96×），传说 0.10（Lv5→6 为 1.50×）
 // 强化补给价 = round(basePrice * 波次系数 * 等级系数)；刷新费 = round((5 + 2*wave) * 等级系数 * 1.5^已刷次数)
-const LEVEL_PRICE_K = 0.05;
-const WAVE_PRICE_K = 0.08;
-const MERGE_PRICE_K = 0.10;
-const LEGEND_PRICE_K = 0.26;
+const LEVEL_PRICE_K = 0.10;
+const WAVE_PRICE_K = 0.14;
+const MERGE_PRICE_K = 0.24;
+const LEGEND_PRICE_K = 0.28;
+const LEGEND_MERGE_K = 0.10;
 const wavePriceMul = (waveNum = wave) => 1 + Math.max(0, waveNum - 1) * WAVE_PRICE_K;
 const levelPriceMul = (level = P.level) => 1 + Math.max(0, level - 1) * LEVEL_PRICE_K;
 function weaponPrice(key, waveNum = wave, level = 1, playerLevel = P.level) {
   const def = WEAPONS[key];
   if (!def) return 0;
   const wp = (waveNum == null ? wave : waveNum);
-  const dpsK = weaponTier(def) === 4 ? LEGEND_PRICE_K : 0.55;
-  const base = 20 + weaponDps(def) * dpsK;
-  return Math.round(base * wavePriceMul(wp) * levelPriceMul(playerLevel) * (1 + MERGE_PRICE_K * Math.max(0, level - 1)));
+  const legend = weaponTier(def) === 4;
+  const base = 20 + weaponDps(def) * (legend ? LEGEND_PRICE_K : 0.55);
+  const mergeK = legend ? LEGEND_MERGE_K : MERGE_PRICE_K;
+  return Math.round(base * wavePriceMul(wp) * levelPriceMul(playerLevel) * (1 + mergeK * Math.max(0, level - 1)));
 }
 const shopRefreshBaseCost = (waveNum = wave) => Math.round((5 + 2 * waveNum) * levelPriceMul(P.level));
 
