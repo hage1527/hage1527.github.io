@@ -103,7 +103,7 @@ export const CHARACTERS = [
   {
     id: 'frog', label: '奶蛙', name: '奶蛙', emoji: '🕶️',
     tagline: '奶氏家族旁亲 · 黑风衣一甩，大佬登场',
-    skillName: '大佬气场', skillDesc: '每 6 秒朝最近敌人甩出扇形风刃（160 范围伤害并击退）；所受伤害额外 -10%',
+    skillName: '大佬威压', skillDesc: '被动「大佬威压」：周身 140 半径暗红气场，每 0.5 秒灼伤并减速圈内敌人；击杀敌人额外 +2 金币',
     perk: 'frog', accent: '#c94a4a',
     base: { maxHp: 110, speed: 215, damage: 1.05, fireRate: 1.0, pickup: 1.0, armor: 2, regen: 0 },
     weapon: 'bone', size: 1.06,
@@ -111,7 +111,7 @@ export const CHARACTERS = [
   {
     id: 'frogkid', label: '小奶蛙', name: '小奶蛙', emoji: '🛹',
     tagline: '奶氏家族旁亲 · 街头最靓的崽',
-    skillName: '街舞步伐', skillDesc: '移动速度 +15%、攻击速度 +18%；每 8 秒从挎包甩出 3 枚追踪弹',
+    skillName: '滑板冲刺', skillDesc: '移动速度 +15%、攻击速度 +18%；每 7 秒踩滑板朝敌人冲刺（冲刺中无敌，撞击造成 55 伤害并击退）',
     perk: 'frogkid', accent: '#8b7bff',
     base: { maxHp: 95, speed: 242, damage: 1.0, fireRate: 1.18, pickup: 1.15, armor: 0, regen: 0 },
     weapon: 'coin', size: 0.92,
@@ -127,7 +127,7 @@ export const CHARACTERS = [
   {
     id: 'mouse', label: '奶鼠', name: '奶鼠', emoji: '🏴‍☠️',
     tagline: '奶氏家族旁亲 · 独眼小海盗，机灵又神气',
-    skillName: '海盗突袭', skillDesc: '每 7 秒掷出 3 把穿透飞刀（穿透 2）；击杀敌人有 18% 概率额外 +1 金币',
+    skillName: '海盗掠夺', skillDesc: '击杀敌人 20% 概率额外 +2 金币；每 9 秒扔出烟雾弹：震伤并减速 160 半径内敌人，自身隐身无敌 1 秒',
     perk: 'mouse', accent: '#e0574a',
     base: { maxHp: 100, speed: 228, damage: 1.02, fireRate: 1.08, pickup: 1.15, armor: 1, regen: 0 },
     weapon: 'dart', size: 0.95,

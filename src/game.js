@@ -605,7 +605,7 @@ let runComplete = false;        // 有限模式通关标记：阻止结算前再
 let selectedChar = CHARACTERS[0];
 let heroName = CHARACTERS[0].name;
 // perk 相关运行时状态
-let perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: 0, critPicks: 0, phoenixUsed: false };
+let perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: 0, critPicks: 0, phoenixUsed: false, dashT: 0, dashVx: 0, dashVy: 0, dashHit: null };
 
 // 触屏摇杆
 let touchActive = false;
@@ -1927,6 +1927,8 @@ function cleanupWorld() {
     if (g && !g.destroyed) { if (g.parent) g.parent.removeChild(g); g.destroy(); }
   }
   awakenFx = {};
+  if (perkAura && !perkAura.destroyed) { if (perkAura.parent) perkAura.parent.removeChild(perkAura); perkAura.destroy(); }
+  perkAura = null;
   if (playerSprite && !playerSprite.destroyed) {
     if (playerSprite.parent) playerSprite.parent.removeChild(playerSprite);
     playerSprite.destroy({ children: true });
@@ -1981,7 +1983,7 @@ function startGame() {
   spawnLandmarks(); // 大型地标：湖泊 / 喷泉（每波随机）
   spawnStructures(); // 每波开始：清掉旧建筑并随机生成 10–14 个新建筑
   camX = P.x - app.screen.width / 2; camY = P.y - app.screen.height / 2;
-  perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: selectedChar.perk === 'champion' ? 0.25 : 0, critPicks: 0, phoenixUsed: false };
+  perkState = { sunrise: 0, sleepCd: 0, sleepActive: 0, crit: selectedChar.perk === 'champion' ? 0.25 : 0, critPicks: 0, phoenixUsed: false, dashT: 0, dashVx: 0, dashVy: 0, dashHit: null };
 
   playerSprite = makeNailong(charTextures[selectedChar.id], selectedChar.size || 1);
   playerSprite.position.set(P.x, P.y);
@@ -2234,42 +2236,62 @@ function updatePerks(dt) {
       }
     }
   }
-  // 奶蛙：每 6 秒朝最近敌人方向甩出扇形风刃（160 范围伤害 + 击退）
+  // 奶蛙「大佬威压」：周身 140 半径暗红气场常驻，每 0.5 秒灼伤并减速圈内敌人（击杀额外金币见 killEnemy）
   if (perk === 'frog') {
+    let ring = perkAura;
+    if (!ring || ring.destroyed) {
+      ring = perkAura = new Graphics();
+      ring.circle(0, 0, 140).fill({ color: 0x7a1f2b, alpha: 0.10 });
+      ring.circle(0, 0, 140).stroke({ width: 2.5, color: 0xc94a4a, alpha: 0.5 });
+      ring.circle(0, 0, 112).stroke({ width: 1.2, color: 0xff8a8a, alpha: 0.28 });
+      entityLayer.addChild(ring);
+    }
+    ring.position.set(P.x, P.y);
+    ring.alpha = 0.7 + 0.3 * Math.sin(elapsed * 4);
     perkState.sunrise += dt;
-    if (perkState.sunrise >= 6) {
-      perkState.sunrise -= 6;
-      const tgt = nearestEnemy(420);
-      const ang = tgt ? Math.atan2(tgt.y - P.y, tgt.x - P.x) : (P.facing < 0 ? Math.PI : 0);
-      playFx('pow', P.x + Math.cos(ang) * 52, P.y + Math.sin(ang) * 52, { scale: 1.0, tint: 0xc94a4a });
-      showBanner('🕶️ 大佬气场！');
-      let hit = false;
+    if (perkState.sunrise >= 0.5) {
+      perkState.sunrise -= 0.5;
       for (const e of enemies) {
-        if (e.dead) continue;
-        const ddx = e.x - P.x, ddy = e.y - P.y;
-        if (ddx * ddx + ddy * ddy > 160 * 160) continue;
-        const ea = Math.atan2(ddy, ddx);
-        const diff = Math.abs(((ea - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-        if (diff < 1.15) {
-          damageEnemy(e, 46 * dmgMul(), P.x, P.y);
-          e.kb = 0.14; e.kbx = Math.cos(ea) * 180; e.kby = Math.sin(ea) * 180;
-          hit = true;
-        }
+        if (e.dead || dist2(P.x, P.y, e.x, e.y) > 140 * 140) continue;
+        damageEnemy(e, 18 * dmgMul(), P.x, P.y);
+        e.slow = Math.max(e.slow || 0, 0.6);
       }
-      if (hit) SFX.hit();
     }
   }
-  // 小奶蛙：每 8 秒从挎包甩出 3 枚追踪弹（蓝紫色）
+  // 小奶蛙「滑板冲刺」：每 7 秒朝最近敌人方向滑板冲刺 0.36 秒（约 220px），冲刺中无敌并撞击敌人
   if (perk === 'frogkid') {
-    perkState.sunrise += dt;
-    if (perkState.sunrise >= 8) {
-      perkState.sunrise -= 8;
-      showBanner('🛹 街舞步伐！');
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * Math.PI * 2 + elapsed;
-        spawnProj('fire', P.x, P.y, a, 330, 26 * dmgMul(), 1, { homing: 3.2, tint: 0x8b7bff }, 560);
+    if (perkState.dashT > 0) {
+      perkState.dashT -= dt;
+      P.x = clamp(P.x + perkState.dashVx * dt, 24, WORLD_W - 24);
+      P.y = clamp(P.y + perkState.dashVy * dt, 24, WORLD_H - 24);
+      if (obstacles.length || landmarks.length) resolveSolids(P, 16);
+      P.invuln = Math.max(P.invuln, 0.12);
+      playerSprite.position.set(P.x, P.y);
+      for (const e of enemies) {
+        if (e.dead || perkState.dashHit.has(e.id)) continue;
+        const rr = e.r + 30;
+        if (dist2(P.x, P.y, e.x, e.y) > rr * rr) continue;
+        perkState.dashHit.add(e.id);
+        damageEnemy(e, 55 * dmgMul(), P.x, P.y);
+        const ea = Math.atan2(e.y - P.y, e.x - P.x);
+        e.kb = 0.16; e.kbx = Math.cos(ea) * 220; e.kby = Math.sin(ea) * 220;
+        playFx('pow', e.x, e.y, { scale: 0.8, tint: 0x8b7bff });
       }
-      SFX.shoot();
+      if (perkState.dashT <= 0) perkState.dashHit = null;
+    } else {
+      perkState.sunrise += dt;
+      if (perkState.sunrise >= 7) {
+        perkState.sunrise -= 7;
+        const tgt = nearestEnemy(520);
+        const ang = tgt ? Math.atan2(tgt.y - P.y, tgt.x - P.x) : (P.facing < 0 ? Math.PI : 0);
+        perkState.dashT = 0.36;
+        perkState.dashVx = Math.cos(ang) * 620;
+        perkState.dashVy = Math.sin(ang) * 620;
+        perkState.dashHit = new Set();
+        playFx('star', P.x, P.y, { scale: 1.2, tint: 0x8b7bff });
+        showBanner('🛹 滑板冲刺！');
+        SFX.select();
+      }
     }
   }
   // 奶蛋：每 9 秒挥动魔法棒放出 6 枚追踪星弹（命中减速 1.4 秒）
@@ -2286,19 +2308,28 @@ function updatePerks(dt) {
       SFX.shoot();
     }
   }
-  // 奶鼠：每 7 秒掷出 3 把穿透飞刀（穿透 2）
+  // 奶鼠「烟雾弹」：每 9 秒扔出烟雾弹，震伤并减速 160 半径内敌人，自身隐身无敌 1 秒（击杀掠夺金币见 killEnemy）
   if (perk === 'mouse') {
     perkState.sunrise += dt;
-    if (perkState.sunrise >= 7) {
-      perkState.sunrise -= 7;
-      const tgt = nearestEnemy(420);
-      const ang = tgt ? Math.atan2(tgt.y - P.y, tgt.x - P.x) : (P.facing < 0 ? Math.PI : 0);
-      showBanner('🏴‍☠️ 海盗突袭！');
-      for (let k = 0; k < 3; k++) {
-        const a = ang + (k - 1) * 0.18;
-        spawnProj('needle', P.x, P.y, a, 430, 24 * dmgMul(), 2, { tint: 0xe0574a }, 560);
+    if (perkState.sunrise >= 9) {
+      perkState.sunrise -= 9;
+      P.invuln = Math.max(P.invuln, 1.0);
+      showBanner('💨 烟雾弹！');
+      SFX.select();
+      const smoke = new Graphics();
+      smoke.circle(0, 0, 150).fill({ color: 0x9aa3ad, alpha: 0.32 });
+      smoke.circle(0, 0, 100).fill({ color: 0xc9d1d9, alpha: 0.28 });
+      smoke.circle(0, 0, 150).stroke({ width: 3, color: 0xdfe5ea, alpha: 0.6 });
+      smoke.position.set(P.x, P.y);
+      playCustomFx(() => smoke, 0.75, (dtx, f) => {
+        f.sp.alpha = Math.max(0, 0.85 - f.life / 0.75);
+        f.sp.scale.set(0.6 + (f.life / 0.75) * 0.7);
+      });
+      for (const e of enemies) {
+        if (e.dead || dist2(P.x, P.y, e.x, e.y) > 160 * 160) continue;
+        damageEnemy(e, 28 * dmgMul(), P.x, P.y);
+        e.slow = Math.max(e.slow || 0, 2.0);
       }
-      SFX.shoot();
     }
   }
 }
@@ -2342,6 +2373,7 @@ function movePlayer(dt) {
 // ---------- 武器系统 ----------
 let orbitByWeapon = {}; // key -> [环绕精灵]（带 hitAt Map：0.45s 后可再次命中）
 let awakenFx = {}; // 传说觉醒常驻视觉（熔岩天罚周身熔岩圈等），key -> Graphics
+let perkAura = null; // 角色常驻光环视觉（奶蛙「大佬威压」暗红气场）
 function updateWeapons(dt) {
   for (const key in P.weapons) {
     const w = P.weapons[key];
@@ -3211,10 +3243,10 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   kills++;
-  // 奶鼠「海盗突袭」：击杀敌人 18% 概率额外 +1 金币
-  if (selectedChar.perk === 'mouse' && Math.random() < 0.18) {
-    coins += 1;
-  }
+  // 奶蛙「收保护费」：击杀敌人额外 +2 金币
+  if (selectedChar.perk === 'frog') coins += 2;
+  // 奶鼠「海盗掠夺」：击杀敌人 20% 概率额外 +2 金币
+  if (selectedChar.perk === 'mouse' && Math.random() < 0.2) coins += 2;
   // 吸血獠牙：每层击杀回复 3% 最大生命
   if (P.mods.lifesteal > 0) {
     const hv = maxHpTotal() * 0.03 * P.mods.lifesteal;
@@ -4064,13 +4096,12 @@ function flashHurt() {
 }
 function hurtPlayer(dmg) {
   if (P.god || perkState.sleepActive > 0) return;
-  // 护甲：百分比减伤 armor / (armor + 40)；奶霸「龙威」-25%、奶凰「圣辉」-20%、郊游「好心情」-12%、奶蛙「大佬气场」-10%
+  // 护甲：百分比减伤 armor / (armor + 40)；奶霸「龙威」-25%、奶凰「圣辉」-20%、郊游「好心情」-12%
   const armor = armorTotal();
   let real = Math.max(1, dmg * (1 - armor / (armor + 40)));
   if (selectedChar.perk === 'titan') real = Math.max(1, real * 0.75);
   if (selectedChar.perk === 'phoenix') real = Math.max(1, real * 0.8);
   if (selectedChar.perk === 'picnic') real = Math.max(1, real * 0.88);
-  if (selectedChar.perk === 'frog') real = Math.max(1, real * 0.9);
   P.hp -= real;
   P.invuln = 0.7;
   P.hitSquash = 0.18; // 受击缩放挤压
