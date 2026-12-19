@@ -444,14 +444,18 @@
     height:128px; width:auto; object-fit:contain; margin-bottom:4px;
     filter:drop-shadow(0 8px 14px rgba(0,0,0,.55));
   }
-  /* ---------- 首页 hero：喷火龙喷火，火焰中带作者姓名（纯内联 SVG + CSS 动画，零外部资源） ---------- */
+  /* ---------- 首页 hero：奶龙立绘（透明 PNG）+ 火焰喷吐，火焰中带作者姓名（内联 SVG + CSS 动画） ---------- */
   .hero-art {
     width:min(360px, 88%); margin:0 auto 2px; line-height:0;
     filter:drop-shadow(0 10px 16px rgba(0,0,0,.5));
   }
   .hero-art svg { display:block; width:100%; height:auto; overflow:visible; }
-  .hero-art .outline { stroke:#4a2508; stroke-width:4; stroke-linejoin:round; stroke-linecap:round; }
-  .hero-art .outline-thin { stroke:#4a2508; stroke-width:3; stroke-linejoin:round; stroke-linecap:round; }
+  /* 奶龙立绘：轻微上下浮动 + 呼吸感，避免整张图僵住 */
+  .hero-dragon { transform-box:fill-box; transform-origin:50% 100%; animation:dragonBob 2.8s ease-in-out infinite; }
+  @keyframes dragonBob {
+    0%, 100% { transform:translateY(0) scale(1, 1); }
+    50%      { transform:translateY(-2px) scale(1.006, .996); }
+  }
   /* 三层火焰：外红橙 → 中橙黄 → 内亮黄 / 芯暖白；各层独立跳动的关键帧 */
   .fl-o { fill:#ff4a1a; }
   .fl-m { fill:#ff9b1f; }
@@ -495,7 +499,7 @@
     50% { transform:translateY(-1.6px); opacity:.94; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fl-o, .fl-m, .fl-i, .fl-c, .spk, .hero-art .flame-author { animation:none !important; transform:none !important; }
+    .fl-o, .fl-m, .fl-i, .fl-c, .spk, .hero-art .flame-author, .hero-dragon { animation:none !important; transform:none !important; }
     .spk { opacity:.9; }
   }
   .best-record { margin-top:10px; font-size:13px; font-weight:800; color:#ffd93d; letter-spacing:.5px; }
@@ -527,7 +531,7 @@
   .btn:hover { transform:translateY(-2px); box-shadow:0 8px 0 #a86b00,0 12px 26px rgba(0,0,0,.45); }
   .btn:active { transform:translateY(4px); box-shadow:0 2px 0 #a86b00; }
   .keys { margin-top:18px; color:#8fa3b8; font-size:13px; line-height:1.9; }
-  /* 作者姓名已融入首页喷火龙火焰（.hero-art .flame-author），底部不再重复堆叠胶囊徽章 */
+  /* 作者姓名已融入首页奶龙火焰（.hero-art .flame-author），底部不再重复堆叠胶囊徽章 */
   .keys kbd {
     background:#2b3d52; border:1px solid #4a6076; border-bottom-width:3px; border-radius:6px;
     padding:2px 8px; color:#dbe7f2; font-family:inherit; font-weight:700; margin:0 2px;
@@ -550,6 +554,7 @@
     text-shadow:0 2px 0 #a86b00;
   }
   #menu .menu-side .desc { margin:0; font-size:14px; line-height:1.85; }
+  #menu .menu-left .desc + .desc { margin-top:9px; }
   #menu .menu-side .keys { margin:0; font-size:13px; line-height:2.15; }
   .menu-side b { color:#ffd93d; }
   .legend-tip {
@@ -1171,21 +1176,24 @@
     <div class="panel">
       <div class="menu-layout">
         <aside class="menu-side menu-left">
-          <h3>📖 剧情与玩法</h3>
+          <h3>📖 游戏介绍</h3>
           <p class="desc">
-            奶氏家族主母<b>奶凰</b>为寻找失落的宝物，迷失在怪物深渊；<br>
-            掌门人<b>奶霸</b>孤身前去营救，却一去不复返……<br>
-            从 12 只奶龙 + 4 位奶氏旁亲中挑一只，杀进深渊！<br>
-            <b>任一奶龙通关有限模式</b> → 解锁掌门人<b>奶霸</b>；<br>
-            <b>奶霸通关</b> → 解锁主母<b>奶凰</b>，并触发<b>奶氏家族团圆</b>！<br>
-            <b>移动</b>躲避、<b>自动攻击</b>清怪、吃掉落物<b>升级</b>，每波结束进<b>商店</b>买武器/凑羁绊。<br>
-            大关卡有<b>三款小 Boss</b>，终极 Boss 是 <b>☠ 死神</b>。
+            主母<b>奶凰</b>为寻失落宝物，迷失怪物深渊；掌门<b>奶霸</b>孤身营救，一去不返……
+          </p>
+          <p class="desc">
+            从 <b>12 只奶龙 + 4 位旁亲</b>（奶蛙、小奶蛙、奶蛋、奶鼠）中挑一只，杀进深渊！
+          </p>
+          <p class="desc">
+            <b>任一奶龙通关有限模式</b> → 解锁<b>奶霸</b>；<b>奶霸通关</b> → 解锁<b>奶凰</b>，触发<b>奶氏家族团圆</b>！
+          </p>
+          <p class="desc">
+            <b>玩法</b>：移动躲避、自动攻击、吃球升级；每波结束进商店买武器、凑羁绊。三款小 Boss 轮番守关，终极 Boss 是 <b>☠ 死神</b>。
           </p>
         </aside>
         <div class="menu-main">
-      <!-- 首页 hero：手绘风喷火龙喷火，火焰中显示作者姓名（纯内联 SVG + CSS，无外部图片/接口） -->
-      <div class="hero-art" role="img" aria-label="喷火龙喷出火焰，火焰中写着作者 AIGC-孙博文">
-        <svg viewBox="0 0 360 172" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- 首页 hero：奶龙立绘（透明 PNG）+ 火焰喷吐，火焰中显示作者姓名（内联 SVG + CSS 动画） -->
+      <div class="hero-art" role="img" aria-label="奶龙喷出火焰，火焰中写着作者 AIGC-孙博文">
+        <svg viewBox="0 0 360 186" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <!-- 火焰主体路径：外/中/内/芯 四层复用同一轮廓，缩放叠出层次 -->
             <path id="flameBody" d="M172 84
@@ -1201,62 +1209,33 @@
               C 168 104 166 92 172 84 Z"/>
           </defs>
 
-          <!-- ===== 喷火龙（朝右喷火） ===== -->
-          <g class="dragon">
-            <!-- 尾巴 -->
-            <path class="outline" fill="#ff9d2e" d="M54 116 C 36 126 16 120 8 100 C 4 90 12 84 17 92 C 17 104 32 110 48 104 Z"/>
-            <!-- 翅膀（后层） -->
-            <path class="outline" fill="#f2701f" d="M60 92 C 46 80 34 58 30 32 C 46 40 58 34 68 44 C 74 36 86 36 92 48 C 86 62 80 78 76 94 Z"/>
-            <path fill="none" stroke="#4a2508" stroke-width="2.2" stroke-linecap="round" d="M62 84 C 56 68 50 54 42 42 M67 82 C 67 66 71 54 79 46"/>
-            <!-- 脚 -->
-            <ellipse class="outline" cx="60" cy="155" rx="15" ry="9" fill="#ff9d2e"/>
-            <ellipse class="outline" cx="100" cy="157" rx="15" ry="9" fill="#ffa63a"/>
-            <path fill="#fff3c4" d="M50 162 l4 5 l4 -5 Z M62 163 l4 5 l4 -5 Z M91 164 l4 5 l4 -5 Z M103 164 l4 5 l4 -5 Z"/>
-            <!-- 身体 -->
-            <path class="outline" fill="#ffa63a" d="M40 122 C 40 92 60 74 88 76 C 114 78 126 98 122 122 C 118 146 96 156 70 154 C 52 152 42 138 40 122 Z"/>
-            <!-- 肚皮 -->
-            <ellipse cx="82" cy="128" rx="26" ry="20" fill="#ffe3a8" opacity=".95"/>
-            <!-- 小手臂 -->
-            <ellipse class="outline-thin" cx="106" cy="116" rx="11" ry="8" fill="#ffb347"/>
-            <!-- 角 -->
-            <path class="outline" fill="#ffe066" d="M98 50 C 94 32 102 18 114 12 C 112 24 116 36 124 46 Z"/>
-            <path class="outline" fill="#ffe066" d="M122 46 C 128 30 138 22 150 20 C 145 30 145 42 143 54 Z"/>
-            <!-- 头 + 吻部 -->
-            <ellipse class="outline" cx="148" cy="86" rx="23" ry="16" fill="#ffb347"/>
-            <circle class="outline" cx="116" cy="76" r="35" fill="#ffb347"/>
-            <ellipse cx="132" cy="80" rx="15" ry="13" fill="#ffb347"/>
-            <!-- 眼睛 / 眉毛 / 腮红 / 鼻孔 -->
-            <ellipse class="outline-thin" cx="124" cy="70" rx="11" ry="12" fill="#ffffff"/>
-            <circle cx="128" cy="72" r="5.6" fill="#2a1708"/>
-            <circle cx="126" cy="69" r="2.2" fill="#ffffff"/>
-            <path fill="none" stroke="#4a2508" stroke-width="3.5" stroke-linecap="round" d="M112 54 Q124 47 136 53"/>
-            <ellipse cx="106" cy="92" rx="8" ry="5" fill="#ff7a6b" opacity=".55"/>
-            <circle cx="162" cy="80" r="2.4" fill="#4a2508"/>
-            <!-- 张开的嘴（火焰从这里喷出） -->
-            <path class="outline-thin" fill="#7a1e00" d="M154 92 C 162 85 174 87 179 94 C 173 102 162 103 155 98 Z"/>
-          </g>
+          <!-- ===== 奶龙立绘（朝右喷火；白底已抠除为透明 PNG，2.3x 分辨率） ===== -->
+          <image class="hero-dragon" href="./assets/characters/hero-dragon.png" x="0" y="0" width="170.5" height="186"/>
 
-          <!-- ===== 火焰（四层：外红橙 / 中橙黄 / 内亮黄 / 芯暖白） ===== -->
-          <g class="flames">
-            <use href="#flameBody" class="fl-o"/>
-            <g transform="translate(42.4 16.8) scale(0.8)"><use href="#flameBody" class="fl-m"/></g>
-            <g transform="translate(84.48 41.28) scale(0.52)"><use href="#flameBody" class="fl-i"/></g>
-            <g transform="translate(128.2 63.4) scale(0.28)"><use href="#flameBody" class="fl-c"/></g>
-          </g>
+          <!-- 火焰 / 火星 / 作者名整体平移，使火焰起点紧贴奶龙嘴前（不遮挡嘴巴） -->
+          <g transform="translate(-5 -28)">
+            <!-- ===== 火焰（四层：外红橙 / 中橙黄 / 内亮黄 / 芯暖白） ===== -->
+            <g class="flames">
+              <use href="#flameBody" class="fl-o"/>
+              <g transform="translate(42.4 16.8) scale(0.8)"><use href="#flameBody" class="fl-m"/></g>
+              <g transform="translate(84.48 41.28) scale(0.52)"><use href="#flameBody" class="fl-i"/></g>
+              <g transform="translate(128.2 63.4) scale(0.28)"><use href="#flameBody" class="fl-c"/></g>
+            </g>
 
-          <!-- 火星粒子 -->
-          <g class="sparks">
-            <circle class="spk" cx="232" cy="46" r="3"/>
-            <circle class="spk" cx="306" cy="36" r="2.6"/>
-            <circle class="spk" cx="336" cy="112" r="3"/>
-            <circle class="spk" cx="264" cy="140" r="2.4"/>
-            <circle class="spk" cx="202" cy="56" r="2.2"/>
-            <circle class="spk" cx="318" cy="66" r="2.2"/>
-          </g>
+            <!-- 火星粒子 -->
+            <g class="sparks">
+              <circle class="spk" cx="232" cy="46" r="3"/>
+              <circle class="spk" cx="306" cy="36" r="2.6"/>
+              <circle class="spk" cx="336" cy="112" r="3"/>
+              <circle class="spk" cx="264" cy="140" r="2.4"/>
+              <circle class="spk" cx="202" cy="56" r="2.2"/>
+              <circle class="spk" cx="318" cy="66" r="2.2"/>
+            </g>
 
-          <!-- ===== 火焰中的作者姓名（暖白字 + 深红描边 + 发光） ===== -->
-          <g class="hero-author">
-            <text class="flame-author" x="266" y="92" text-anchor="middle">AIGC-孙博文</text>
+            <!-- ===== 火焰中的作者姓名（暖白字 + 深红描边 + 发光） ===== -->
+            <g class="hero-author">
+              <text class="flame-author" x="266" y="92" text-anchor="middle">AIGC-孙博文</text>
+            </g>
           </g>
         </svg>
       </div>
