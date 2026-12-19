@@ -1,4 +1,4 @@
-// 16 只可选角色：12 只奶龙 + 4 位技能包联动伙伴（佣兵艾莉娅 / 灵狐 / 圣骑士 / 薄荷学妹）。
+// 16 只可选角色：12 只奶龙 + 4 位奶氏家族旁亲（奶蛙 / 小奶蛙 / 奶蛋 / 奶鼠）。
 // 每只对应 assets/characters/<id>.png 一张立绘。
 // perk 为技能标识，具体逻辑在 game.js 的 updatePerks / hurtPlayer 等钩子中实现。
 
@@ -99,38 +99,38 @@ export const CHARACTERS = [
     base: { maxHp: 170, speed: 210, damage: 1.2, fireRate: 1.1, pickup: 1.4, armor: 4, regen: 0 },
     weapon: 'phoenixWing', size: 1.18,
   },
-  // —— 技能包联动伙伴（非奶龙家族；立绘取自工作空间已安装 2D 技能包的现成角色素材：aria-master / attack-fox-hood / attack-paladin / moe_green）——
+  // —— 奶氏家族旁亲（旁系家族成员）：奶蛙 / 小奶蛙 / 奶蛋 / 奶鼠 ——
   {
-    id: 'aria', label: '剑士', name: '佣兵艾莉娅', emoji: '⚔️',
-    tagline: '剑光所至，寸草不生',
-    skillName: '剑心通明', skillDesc: '移动速度 +10%；每 6 秒向最近敌人方向横扫扇形剑气（160 范围伤害并击退）',
-    perk: 'blade', accent: '#7fd4ff',
-    base: { maxHp: 105, speed: 230, damage: 1.05, fireRate: 1.0, pickup: 1.0, armor: 1, regen: 0 },
-    weapon: 'bone', size: 0.98,
+    id: 'frog', label: '奶蛙', name: '奶蛙', emoji: '🕶️',
+    tagline: '奶氏家族旁亲 · 黑风衣一甩，大佬登场',
+    skillName: '大佬气场', skillDesc: '每 6 秒朝最近敌人甩出扇形风刃（160 范围伤害并击退）；所受伤害额外 -10%',
+    perk: 'frog', accent: '#c94a4a',
+    base: { maxHp: 110, speed: 215, damage: 1.05, fireRate: 1.0, pickup: 1.0, armor: 2, regen: 0 },
+    weapon: 'bone', size: 1.06,
   },
   {
-    id: 'fox', label: '灵狐', name: '灵狐', emoji: '🦊',
-    tagline: '风一样的狐狸剑客',
-    skillName: '疾风连击', skillDesc: '攻击速度 +22%、移动速度 +15%；每 7 秒放出 3 枚追踪灵火',
-    perk: 'swift', accent: '#ff9f43',
-    base: { maxHp: 95, speed: 242, damage: 1.0, fireRate: 1.22, pickup: 1.1, armor: 0, regen: 0 },
-    weapon: 'coin', size: 0.96,
+    id: 'frogkid', label: '小奶蛙', name: '小奶蛙', emoji: '🛹',
+    tagline: '奶氏家族旁亲 · 街头最靓的崽',
+    skillName: '街舞步伐', skillDesc: '移动速度 +15%、攻击速度 +18%；每 8 秒从挎包甩出 3 枚追踪弹',
+    perk: 'frogkid', accent: '#8b7bff',
+    base: { maxHp: 95, speed: 242, damage: 1.0, fireRate: 1.18, pickup: 1.15, armor: 0, regen: 0 },
+    weapon: 'coin', size: 0.92,
   },
   {
-    id: 'paladin', label: '圣骑士', name: '圣骑士', emoji: '🛡️',
-    tagline: '圣光庇佑，坚不可摧',
-    skillName: '圣光誓约', skillDesc: '所受伤害 -15%、护甲 +4；每 10 秒圣光震伤 190 范围内敌人并使其减速 1.6 秒',
-    perk: 'oath', accent: '#ffd24a',
-    base: { maxHp: 120, speed: 200, damage: 1.05, fireRate: 0.95, pickup: 1.0, armor: 4, regen: 0 },
-    weapon: 'thunder', size: 1.04,
+    id: 'egg', label: '奶蛋', name: '奶蛋', emoji: '🪄',
+    tagline: '奶氏家族旁亲 · 星星礼帽一挥，魔法登场',
+    skillName: '星星魔法', skillDesc: '每 9 秒挥动魔法棒放出 6 枚追踪星弹，命中减速敌人 1.4 秒；基础伤害 +8%',
+    perk: 'egg', accent: '#a98bff',
+    base: { maxHp: 95, speed: 205, damage: 1.08, fireRate: 1.0, pickup: 1.1, armor: 0, regen: 0 },
+    weapon: 'thunder', size: 1.0,
   },
   {
-    id: 'mint', label: '薄荷', name: '薄荷学妹', emoji: '🌿',
-    tagline: '清风拂面，飘忽难捉摸',
-    skillName: '清风步法', skillDesc: '25% 概率闪避伤害；拾取范围 +50%，击杀敌人时 12% 概率回复 2 点生命',
-    perk: 'breeze', accent: '#8dffc4',
-    base: { maxHp: 95, speed: 220, damage: 1.0, fireRate: 1.05, pickup: 1.5, armor: 0, regen: 0 },
-    weapon: 'bubble', size: 1.22,
+    id: 'mouse', label: '奶鼠', name: '奶鼠', emoji: '🏴‍☠️',
+    tagline: '奶氏家族旁亲 · 独眼小海盗，机灵又神气',
+    skillName: '海盗突袭', skillDesc: '每 7 秒掷出 3 把穿透飞刀（穿透 2）；击杀敌人有 18% 概率额外 +1 金币',
+    perk: 'mouse', accent: '#e0574a',
+    base: { maxHp: 100, speed: 228, damage: 1.02, fireRate: 1.08, pickup: 1.15, armor: 1, regen: 0 },
+    weapon: 'dart', size: 0.95,
   },
 ];
 

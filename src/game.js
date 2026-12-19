@@ -2234,15 +2234,15 @@ function updatePerks(dt) {
       }
     }
   }
-  // 佣兵艾莉娅：每 6 秒向最近敌人方向横扫扇形剑气（160 范围伤害 + 击退）
-  if (perk === 'blade') {
+  // 奶蛙：每 6 秒朝最近敌人方向甩出扇形风刃（160 范围伤害 + 击退）
+  if (perk === 'frog') {
     perkState.sunrise += dt;
     if (perkState.sunrise >= 6) {
       perkState.sunrise -= 6;
       const tgt = nearestEnemy(420);
       const ang = tgt ? Math.atan2(tgt.y - P.y, tgt.x - P.x) : (P.facing < 0 ? Math.PI : 0);
-      playFx('pow', P.x + Math.cos(ang) * 52, P.y + Math.sin(ang) * 52, { scale: 1.0, tint: 0x7fd4ff });
-      showBanner('⚔️ 剑心通明！');
+      playFx('pow', P.x + Math.cos(ang) * 52, P.y + Math.sin(ang) * 52, { scale: 1.0, tint: 0xc94a4a });
+      showBanner('🕶️ 大佬气场！');
       let hit = false;
       for (const e of enemies) {
         if (e.dead) continue;
@@ -2259,36 +2259,46 @@ function updatePerks(dt) {
       if (hit) SFX.hit();
     }
   }
-  // 灵狐：每 7 秒放出 3 枚追踪灵火
-  if (perk === 'swift') {
+  // 小奶蛙：每 8 秒从挎包甩出 3 枚追踪弹（蓝紫色）
+  if (perk === 'frogkid') {
     perkState.sunrise += dt;
-    if (perkState.sunrise >= 7) {
-      perkState.sunrise -= 7;
-      showBanner('🦊 疾风连击！');
+    if (perkState.sunrise >= 8) {
+      perkState.sunrise -= 8;
+      showBanner('🛹 街舞步伐！');
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * Math.PI * 2 + elapsed;
-        spawnProj('fire', P.x, P.y, a, 330, 26 * dmgMul(), 1, { homing: 3.2, tint: 0xff9f43 }, 560);
+        spawnProj('fire', P.x, P.y, a, 330, 26 * dmgMul(), 1, { homing: 3.2, tint: 0x8b7bff }, 560);
       }
       SFX.shoot();
     }
   }
-  // 圣骑士：每 10 秒圣光震伤 190 范围并减速 1.6 秒
-  if (perk === 'oath') {
+  // 奶蛋：每 9 秒挥动魔法棒放出 6 枚追踪星弹（命中减速 1.4 秒）
+  if (perk === 'egg') {
     perkState.sunrise += dt;
-    if (perkState.sunrise >= 10) {
-      perkState.sunrise -= 10;
-      playFx('star', P.x, P.y, { scale: 1.9, tint: 0xffd24a });
-      showBanner('🛡️ 圣光誓约！');
-      let hit = false;
-      for (const e of enemies) {
-        if (e.dead) continue;
-        if (dist2(P.x, P.y, e.x, e.y) < 190 * 190) {
-          damageEnemy(e, 46 * dmgMul(), P.x, P.y);
-          e.slow = Math.max(e.slow || 0, 1.6);
-          hit = true;
-        }
+    if (perkState.sunrise >= 9) {
+      perkState.sunrise -= 9;
+      playFx('star', P.x, P.y, { scale: 1.5, tint: 0xa98bff });
+      showBanner('🪄 星星魔法！');
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + elapsed;
+        spawnProj('star', P.x, P.y, a, 300, 24 * dmgMul(), 1, { homing: 2.6, slow: true }, 560);
       }
-      if (hit) SFX.explode();
+      SFX.shoot();
+    }
+  }
+  // 奶鼠：每 7 秒掷出 3 把穿透飞刀（穿透 2）
+  if (perk === 'mouse') {
+    perkState.sunrise += dt;
+    if (perkState.sunrise >= 7) {
+      perkState.sunrise -= 7;
+      const tgt = nearestEnemy(420);
+      const ang = tgt ? Math.atan2(tgt.y - P.y, tgt.x - P.x) : (P.facing < 0 ? Math.PI : 0);
+      showBanner('🏴‍☠️ 海盗突袭！');
+      for (let k = 0; k < 3; k++) {
+        const a = ang + (k - 1) * 0.18;
+        spawnProj('needle', P.x, P.y, a, 430, 24 * dmgMul(), 2, { tint: 0xe0574a }, 560);
+      }
+      SFX.shoot();
     }
   }
 }
@@ -3201,9 +3211,9 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   kills++;
-  // 薄荷学妹「清风步法」：击杀时 12% 概率回复 2 点生命
-  if (selectedChar.perk === 'breeze' && Math.random() < 0.12 && P.hp > 0 && P.hp < maxHpTotal()) {
-    P.hp = Math.min(maxHpTotal(), P.hp + 2);
+  // 奶鼠「海盗突袭」：击杀敌人 18% 概率额外 +1 金币
+  if (selectedChar.perk === 'mouse' && Math.random() < 0.18) {
+    coins += 1;
   }
   // 吸血獠牙：每层击杀回复 3% 最大生命
   if (P.mods.lifesteal > 0) {
@@ -4054,20 +4064,13 @@ function flashHurt() {
 }
 function hurtPlayer(dmg) {
   if (P.god || perkState.sleepActive > 0) return;
-  // 护甲：百分比减伤 armor / (armor + 40)；奶霸「龙威」-25%、奶凰「圣辉」-20%、郊游「好心情」-12%
+  // 护甲：百分比减伤 armor / (armor + 40)；奶霸「龙威」-25%、奶凰「圣辉」-20%、郊游「好心情」-12%、奶蛙「大佬气场」-10%
   const armor = armorTotal();
   let real = Math.max(1, dmg * (1 - armor / (armor + 40)));
   if (selectedChar.perk === 'titan') real = Math.max(1, real * 0.75);
   if (selectedChar.perk === 'phoenix') real = Math.max(1, real * 0.8);
   if (selectedChar.perk === 'picnic') real = Math.max(1, real * 0.88);
-  if (selectedChar.perk === 'oath') real = Math.max(1, real * 0.85);
-  // 薄荷学妹「清风步法」：25% 概率完全闪避本次伤害
-  if (selectedChar.perk === 'breeze' && Math.random() < 0.25) {
-    P.invuln = Math.max(P.invuln, 0.35);
-    SFX.select();
-    spawnDmgText('闪避', P.x, P.y - 46, 0x8dffc4, false, { noJitter: true, vy: -18 });
-    return;
-  }
+  if (selectedChar.perk === 'frog') real = Math.max(1, real * 0.9);
   P.hp -= real;
   P.invuln = 0.7;
   P.hitSquash = 0.18; // 受击缩放挤压
