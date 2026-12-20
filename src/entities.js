@@ -39,13 +39,13 @@ export const ENEMY_TYPES = {
   slime:  { color: 0x56b4e9, dark: 0x1f6f9e, hp: 24, speed: 84,  dmg: 8,  xp: 3, r: 15, name: '史莱姆' },
   bat:    { color: 0xe69f00, dark: 0x8a5a00, hp: 16, speed: 132, dmg: 7,  xp: 4, r: 13, name: '小蝙蝠' },
   rock:   { color: 0xb0a08c, dark: 0x6d6152, hp: 70, speed: 60,  dmg: 14, xp: 8, r: 20, name: '石头怪' },
-  boss:   { color: 0xd55e00, dark: 0x7a2e00, hp: 620, speed: 100, dmg: 22, xp: 48, r: 38, name: '暴走火龙' },
+  boss:   { color: 0xd55e00, dark: 0x7a2e00, hp: 780, speed: 100, dmg: 26, xp: 48, r: 38, name: '暴走火龙' },
   // 大关卡专属小 Boss：三种完全不同的轮廓/配色，不再长得和精英怪一样
-  miniLava:   { color: 0xd94a2b, dark: 0x7a1d0b, hp: 680, speed: 74,  dmg: 18, xp: 48, r: 28, name: '熔岩甲虫' },
-  miniFrost:  { color: 0x73d7ff, dark: 0x21618c, hp: 860, speed: 68,  dmg: 20, xp: 56, r: 30, name: '霜骨巫妖' },
-  miniShadow: { color: 0x9b6bff, dark: 0x45207f, hp: 780, speed: 108, dmg: 19, xp: 52, r: 27, name: '暗影蜂后' },
+  miniLava:   { color: 0xd94a2b, dark: 0x7a1d0b, hp: 880, speed: 74,  dmg: 21, xp: 48, r: 28, name: '熔岩甲虫' },
+  miniFrost:  { color: 0x73d7ff, dark: 0x21618c, hp: 1100, speed: 68,  dmg: 23, xp: 56, r: 30, name: '霜骨巫妖' },
+  miniShadow: { color: 0x9b6bff, dark: 0x45207f, hp: 1000, speed: 108, dmg: 22, xp: 52, r: 27, name: '暗影蜂后' },
   // 两种模式的终极 Boss
-  reaper: { color: 0x2b1b3d, dark: 0x140b20, hp: 1500, speed: 88, dmg: 30, xp: 120, r: 46, name: '死神' },
+  reaper: { color: 0x2b1b3d, dark: 0x140b20, hp: 2100, speed: 88, dmg: 36, xp: 120, r: 46, name: '死神' },
   // —— 中后期新增普通怪（pixelfx 精灵动画；各有独立攻击方式：远程/跳跃突进/速射/环形弹幕）——
   ghost:     { color: 0xc9d4ff, dark: 0x555b9e, hp: 34, speed: 78,  dmg: 11, xp: 6, r: 16, name: '幽灵' },
   frog:      { color: 0x7fd636, dark: 0x2f5e12, hp: 46, speed: 88,  dmg: 13, xp: 7, r: 16, name: '毒蛙' },
@@ -350,6 +350,7 @@ const PROJ_COLORS = {
   leaf: 0x8fe06f, star: 0xffe066, bone: 0xf0e6d2, coin: 0xffd700,
   moon: 0xc9d4ff, claw: 0xff6b8a, feather: 0xfff2c8, wave: 0x7ee0ff,
   javelin: 0xffd166, fairy: 0xa8f0ff, scythe: 0xe8f2ff,
+  sunwheel: 0xffd166, arrow: 0xffd166, crescent: 0xfff0a8, rune: 0xff7a3d,
 };
 export function projColor(kind) { return PROJ_COLORS[kind] ?? 0xffffff; }
 
@@ -479,6 +480,36 @@ export function makeProjectile(kind) {
     g.ellipse(-3, -5, 5, 2.3).fill({ color: 0xd8f4ff, alpha: 0.75 }).stroke({ width: 1, color: 0xffffff, alpha: 0.8 });
     g.ellipse(-3, 5, 5, 2.3).fill({ color: 0xd8f4ff, alpha: 0.75 }).stroke({ width: 1, color: 0xffffff, alpha: 0.8 });
     g.roundRect(-8, -2, 3, 4, 1).fill(0xffd166);
+  } else if (kind === 'sunwheel') {
+    // 烈阳轮刃 / 命运轮盘：金轮 + 六辐 + 中心宝珠（自转）
+    g.circle(0, 0, 13).stroke({ width: 3, color: 0xffc43d }).fill({ color: 0xffe066, alpha: 0.55 });
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      g.moveTo(Math.cos(a) * 3, Math.sin(a) * 3).lineTo(Math.cos(a) * 12, Math.sin(a) * 12)
+        .stroke({ width: 2.2, color: 0xfff3b0 });
+    }
+    g.circle(0, 0, 4).fill(0xff8f1f).stroke({ width: 1.2, color: 0xfff3b0 });
+    g.circle(-2, -2, 1.6).fill(0xffffff);
+  } else if (kind === 'arrow') {
+    // 流星星矢：横向箭矢，星形箭头朝右
+    g.roundRect(-13, -1.6, 18, 3.2, 1.5).fill(0xffd166).stroke({ width: 1, color: 0x8a6a00 });
+    g.poly([4, -7, 15, 0, 4, 7, 7, 0]).fill(0xfff3b0).stroke({ width: 1.2, color: 0xff9f1f });
+    g.poly([-13, -1.5, -8, -6, -6, -1.5, -8, 1.5]).fill(0xff9f43);
+    g.circle(0, 0, 2.2).fill(0xffffff);
+  } else if (kind === 'crescent') {
+    // 龙牙月斩：巨型弯月剑气（朝右弯月）
+    g.moveTo(-6, -20).quadraticCurveTo(24, -12, 22, 0).quadraticCurveTo(24, 12, -6, 20)
+      .quadraticCurveTo(8, 0, -6, -20)
+      .fill({ color: 0xfff0a8, alpha: 0.92 }).stroke({ width: 1.8, color: 0xffb02e });
+    g.moveTo(-2, -14).quadraticCurveTo(16, -7, 15, 0).quadraticCurveTo(16, 7, -2, 14)
+      .stroke({ width: 2.2, color: 0xffffff, alpha: 0.85 });
+    g.circle(11, 0, 3).fill({ color: 0xffffff, alpha: 0.85 });
+  } else if (kind === 'rune') {
+    // 炎爆符文：六边符文石 + 中心火种
+    g.poly([0, -11, 9, -5, 9, 6, 0, 11, -9, 6, -9, -5])
+      .fill({ color: 0x5a1f0a, alpha: 0.9 }).stroke({ width: 2, color: 0xff7a3d });
+    g.poly([0, -6, 5, 0, 2, 6, -2, 6, -5, 0]).stroke({ width: 1.6, color: 0xffd166 });
+    g.circle(0, 0, 2.4).fill(0xff5722);
   } else if (kind === 'star') {
     const pts = [];
     for (let i = 0; i < 10; i++) {

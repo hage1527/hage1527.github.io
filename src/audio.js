@@ -68,6 +68,8 @@ const raw = {
   gameover(){ [523, 440, 349, 262].forEach((f, i) => tone(f, 0.5, 'sawtooth', 0.14, null, i * 0.18)); },
   heal()    { tone(660, 0.15, 'sine', 0.10, 990); tone(990, 0.2, 'sine', 0.08, null, 0.1); },
   dash()    { noise(0.15, 0.08, 2400); tone(300, 0.12, 'sine', 0.06, 700); },
+  // 融合奥义 / 血月降临：低音号角 + 上行和弦 + 长噪声爆
+  ult()     { tone(98, 0.5, 'sawtooth', 0.13, 55); tone(196, 0.42, 'triangle', 0.10, null, 0.04); [392, 523, 659, 988].forEach((f, i) => tone(f, 0.3, 'square', 0.06, null, 0.09 + i * 0.055)); noise(0.5, 0.15, 2200); },
 };
 
 // 60ms 节流封装：同名音效 60ms 内只响一次
