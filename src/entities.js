@@ -3,6 +3,10 @@
 // 敌人统一深棕描边（2.5px）+ 顶部白色高光 + 底部椭圆影；配色取色弱安全色。
 import { Container, Graphics, Sprite, AnimatedSprite } from 'pixi.js';
 
+// 由 game.js 注入种子化随机源（视觉流），保证同一 seed 下礼物配色也可复现；未注入时回退原生随机
+let entityRnd = Math.random;
+export function setEntityRnd(fn) { entityRnd = typeof fn === 'function' ? fn : Math.random; }
+
 // ---------- 奶龙主角（PNG 立绘） ----------
 // texture: game.js 加载好的角色纹理；传入即显示对应奶龙。
 export function makeNailong(texture, sizeMul = 1) {
@@ -818,7 +822,7 @@ export function makeGiftBox() {
     { box: 0x2fc6a2, lid: 0x6fe3c6 },
     { box: 0xffa630, lid: 0xffc56b },
   ];
-  const pal = palettes[Math.floor(Math.random() * palettes.length)];
+  const pal = palettes[Math.floor(entityRnd() * palettes.length)];
   const g = new Graphics();
   // 底影
   g.ellipse(0, 13, 14, 4.5).fill({ color: 0x000000, alpha: 0.25 });

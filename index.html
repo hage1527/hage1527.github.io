@@ -1349,7 +1349,7 @@
             主母<b>奶凰</b>为寻失落宝物，迷失怪物深渊；掌门<b>奶霸</b>孤身营救，一去不返……
           </p>
           <p class="desc">
-            从 <b>12 只奶龙 + 4 位旁亲</b>（奶蛙、小奶蛙、奶蛋、奶鼠）中挑一只，杀进深渊！
+            从 <b>12 只奶龙 + 4 位旁亲</b>（奶蛙、小奶蛙、奶蛋、奶团）中挑一只，杀进深渊！
           </p>
           <p class="desc">
             <b>任一奶龙通关有限模式</b> → 解锁<b>奶霸</b>；<b>奶霸通关</b> → 解锁<b>奶凰</b>，触发<b>奶氏家族团圆</b>！
@@ -1380,6 +1380,8 @@
           <!-- ===== 奶龙立绘（朝右喷火；白底已抠除为透明 PNG，2.3x 分辨率） ===== -->
           <image class="hero-dragon" href="./assets/characters/hero-dragon.png" x="-38" y="0" width="204.2" height="186"/>
 
+          <!-- 火焰整体绕嘴部顺时针倾 14°，喷向右下；作者名在组内反向旋转保持水平 -->
+          <g transform="rotate(14 144 70)">
           <!-- ===== 从奶龙嘴里刚喷出的小火苗（与嘴留一点间隙、向右扩张并入大火焰） ===== -->
           <g transform="translate(8 0)">
           <g class="fire-jet">
@@ -1411,9 +1413,10 @@
             </g>
 
             <!-- ===== 火焰中的作者姓名（暖白字 + 深红描边 + 发光） ===== -->
-            <g class="hero-author">
+            <g class="hero-author" transform="rotate(-14 266 92)">
               <text class="flame-author" x="266" y="92" text-anchor="middle">AIGC-孙博文</text>
             </g>
+          </g>
           </g>
         </svg>
       </div>
@@ -1448,7 +1451,7 @@
   <!-- 角色选择 -->
   <div id="select" class="overlay">
     <div class="panel">
-      <button class="btn btn-ghost sel-back" id="btn-select-back" type="button" title="返回主页（Esc）">← 返回主页</button>
+      <button class="btn btn-ghost sel-back" id="btn-select-back" type="button" title="返回主页（Esc）">返回主页</button>
       <h2>选择你的奶龙</h2>
       <div class="sel-sub">每个角色都有专属造型与特色技能 <span style="color:#7ee0ff">（16 只：12 奶龙 + 4 旁亲；奶霸 / 奶凰通关有限模式解锁）</span></div>
       <div class="sel-body">
@@ -1550,7 +1553,7 @@
     </div>
   </div>
 
-  <!-- 奶氏家族团圆动画（奶霸通关有限模式后播放）：奶霸 + 奶凰 + 10 只小奶龙 + 4 位奶氏旁亲（奶蛙 / 小奶蛙 / 奶蛋 / 奶鼠） -->
+  <!-- 奶氏家族团圆动画（奶霸通关有限模式后播放）：奶霸 + 奶凰 + 10 只小奶龙 + 4 位奶氏旁亲（奶蛙 / 小奶蛙 / 奶蛋 / 奶团） -->
   <div id="reunion">
     <div class="ru-stage">
       <div class="ru-glow"></div>
@@ -1568,15 +1571,15 @@
       <img class="ru-kid" style="--dx:0px;--yb:39%;--d:.50s" src="./assets/characters/satchel.png" alt="旅行奶龙">
       <img class="ru-kid" style="--dx:90px;--yb:38%;--d:.40s" src="./assets/characters/starlight.png" alt="星辉奶龙">
       <img class="ru-kid" style="--dx:180px;--yb:39%;--d:.30s" src="./assets/characters/picnic.png" alt="郊游奶龙">
-      <!-- 前排 4 位奶氏旁亲：奶蛙 / 小奶蛙 / 奶蛋 / 奶鼠 -->
+      <!-- 前排 4 位奶氏旁亲：奶蛙 / 小奶蛙 / 奶蛋 / 奶团 -->
       <img class="ru-kid ru-frog" style="--dx:-135px;--yb:29%;--d:.55s" src="./assets/characters/frog.png" alt="奶蛙">
       <img class="ru-kid ru-frog" style="--dx:-45px;--yb:29%;--d:.62s" src="./assets/characters/frogkid.png" alt="小奶蛙">
       <img class="ru-kid ru-frog" style="--dx:45px;--yb:29%;--d:.69s" src="./assets/characters/egg.png" alt="奶蛋">
-      <img class="ru-kid ru-frog" style="--dx:135px;--yb:29%;--d:.76s" src="./assets/characters/mouse.png" alt="奶鼠">
+      <img class="ru-kid ru-frog" style="--dx:135px;--yb:29%;--d:.76s" src="./assets/characters/mouse.png" alt="奶团">
       <div class="ru-heart">💖</div>
       <div class="ru-text">
         <div class="ru-title">奶氏家族 · 团圆</div>
-        <div class="ru-sub">奶霸救回了迷失在怪物深渊的主母奶凰，十只小奶龙与奶蛙、小奶蛙、奶蛋、奶鼠欢呼雀跃，奶氏家族终于团聚！</div>
+        <div class="ru-sub">奶霸救回了迷失在怪物深渊的主母奶凰，十只小奶龙与奶蛙、小奶蛙、奶蛋、奶团欢呼雀跃，奶氏家族终于团聚！</div>
         <button class="btn ru-btn" id="btn-reunion-continue" type="button">继续 ▶</button>
       </div>
     </div>

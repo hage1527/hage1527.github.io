@@ -4,7 +4,7 @@ import {
   Application, Container, Graphics, Text, Rectangle,
   Assets, AnimatedSprite, Texture
 } from 'pixi.js';
-import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, BOSS_TYPES, MINI_BOSSES, GRAND_BOSSES, makeStructure, makeGiftBox, makeMonsterChest, makeObstacle, makeEnemyShot, makeLandmark } from './entities.js?v=20261219';
+import { makeNailong, makeEnemy, makeProjectile, makeHpBar, projColor, ENEMY_TYPES, BOSS_TYPES, MINI_BOSSES, GRAND_BOSSES, makeStructure, makeGiftBox, makeMonsterChest, makeObstacle, makeEnemyShot, makeLandmark, setEntityRnd } from './entities.js?v=20261219';
 import { SFX, startBGM, stopBGM } from './audio.js?v=20261219';
 import { CHARACTERS, getCharacter } from './characters.js?v=20261219';
 import { POEMS, makeQuiz, normalizeLine } from './poems.js?v=20261219';
@@ -12,7 +12,6 @@ import { POEMS, makeQuiz, normalizeLine } from './poems.js?v=20261219';
 // ---------- 全局配置 ----------
 const WORLD_W = 2000, WORLD_H = 1500;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const rand = (a, b) => a + Math.random() * (b - a);
 const dist2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
 
 // 升级经验曲线（放慢前期）：初始 42，每级 round(need × 1.2 + 18) → 42, 68, 100, 138, 184, 239 …
@@ -27,7 +26,9 @@ if (motionQuery && motionQuery.addEventListener) {
   motionQuery.addEventListener('change', (e) => { reduceMotion = e.matches; });
 }
 
-// 固定种子随机（地面装饰用，保证每次开局地面一致）
+// ---------- 种子化分系统随机（SEED-01） ----------
+// 同一 seed 完整复现一局；各系统独立随机流，改任一系统的调用次数不会扰动其他系统序列。
+// 流：visual / map / spawn / loot / wave / crit / shop / quiz / ground
 function mulberry32(a) {
   return function () {
     a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -36,9 +37,34 @@ function mulberry32(a) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
-function shuffle(arr) { // Fisher-Yates
+function hashSeed(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+const RNG_STREAMS = ['visual', 'map', 'spawn', 'loot', 'wave', 'crit', 'shop', 'quiz', 'ground'];
+let runSeed = 0;
+const rng = {};
+function resetRng(seed) {
+  runSeed = seed >>> 0;
+  for (const name of RNG_STREAMS) rng[name] = mulberry32((runSeed ^ hashSeed(name)) >>> 0);
+}
+// 从 URL ?seed= 读取（数字或字符串均可）；未提供则用当前时间，保证正常游玩仍每局不同
+function seedFromUrl() {
+  try {
+    const s = new URLSearchParams(location.search).get('seed');
+    if (s != null && s !== '') return /^\d+$/.test(s) ? (Number(s) >>> 0) : hashSeed(s);
+  } catch (e) { /* ignore */ }
+  return null;
+}
+const urlSeed = seedFromUrl();
+resetRng(urlSeed != null ? urlSeed : (Date.now() >>> 0));
+const rnd = (stream = 'visual') => rng[stream]();
+setEntityRnd(() => rnd('visual'));
+const rand = (a, b, stream = 'visual') => a + rnd(stream) * (b - a);
+function shuffle(arr, stream = 'visual') { // Fisher-Yates
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rnd(stream) * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
@@ -505,7 +531,7 @@ const waveModEliteAdd = () => (waveMod && waveMod.eliteAdd) || 0;
 function rollWaveMod() {
   if (wave % WAVE_MOD_PERIOD !== 0) return waveMod;
   const pool = WAVE_MOD_IDS.filter(id => !waveMod || waveMod.id !== id);
-  waveMod = WAVE_MODS[pool[Math.floor(Math.random() * pool.length)]];
+  waveMod = WAVE_MODS[pool[Math.floor(rnd('wave') * pool.length)]];
   return waveMod;
 }
 
@@ -603,7 +629,7 @@ function clearFeatureMap() {
 // 每波开始（nextWave）掷骰：后期 + 非 Boss 波 + 概率命中 → 按当前主题激活特色地图
 function rollFeatureMap() {
   featureMap = null; featureT = 0;
-  if (wave >= FEATURE_MAP_FROM && wave % 5 !== 0 && Math.random() < featureMapChance) {
+  if (wave >= FEATURE_MAP_FROM && wave % 5 !== 0 && rnd('wave') < featureMapChance) {
     const def = FEATURE_MAPS[currentTheme];
     if (def) { featureMap = { ...def, theme: currentTheme }; featureT = def.lavaInterval || 0; }
   }
@@ -744,7 +770,7 @@ let magnetT = 0; // 全场经验吸取剩余时间
 let powerStats = { dropped: 0, magnet: 0, clear: 0, shield: 0 };
 function rollPowerKind() {
   const total = POWER_TABLE.reduce((s, t) => s + t.weight, 0);
-  let r = Math.random() * total;
+  let r = rnd('loot') * total;
   for (const t of POWER_TABLE) { if ((r -= t.weight) < 0) return t.kind; }
   return 'magnet';
 }
@@ -792,17 +818,17 @@ function applyPowerUp(p) {
 }
 function rollGiftKind() {
   const total = GIFT_TABLE.reduce((s, g) => s + g.weight, 0);
-  let r = Math.random() * total;
+  let r = rnd('loot') * total;
   for (const g of GIFT_TABLE) { if ((r -= g.weight) < 0) return g.kind; }
   return 'coin';
 }
 function rollStructureType() {
   const total = STRUCT_BASE_TYPES.reduce((s, k) => s + STRUCT_TYPES[k].weight, 0);
-  let r = Math.random() * total;
+  let r = rnd('map') * total;
   for (const k of STRUCT_BASE_TYPES) { if ((r -= STRUCT_TYPES[k].weight) < 0) return k; }
   return 'crate';
 }
-const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const randInt = (a, b, stream = 'visual') => a + Math.floor(rnd(stream) * (b - a + 1));
 let fxTextures = {}; // 特效纹理集合
 let charTextures = {}; // 9 只奶龙的纹理缓存
 let orbitAngle = 0;
@@ -832,16 +858,33 @@ const touchVec = { x: 0, y: 0 };
 const LS_BEST = 'nailong_bestWave';
 const LS_CHAR = 'nailong_lastChar';
 const LS_MODE = 'nailong_mode';
-const LS_UNLOCK = 'nailong_unlocked'; // 解锁存档：{"boss":true,"phoenix":true}
+const LS_UNLOCK = 'nailong_unlocked'; // 解锁存档：{"boss":true,"phoenix":true,"frog":true,...}
+const LS_SIDE_PROGRESS = 'nailong_sideProgress'; // 旁亲解锁进度：{"kills":n,"wave":n,"clears":n}（仅普通奶龙累计）
 const LS_FUSION = 'nailong_fusionUnlocked'; // 融合图鉴存档：{"fus_magma":true,...}（融合成功过的组合永久解锁）
 let bestWave = 1;
 let fusionUnlocked = {};
 // 剧情解锁：任一奶龙通关有限模式 → 解锁奶霸；奶霸通关 → 解锁奶凰（并播放团圆动画）
-let unlocked = { boss: false, phoenix: false };
+// 旁亲解锁：由「普通奶龙（不含奶霸/奶凰）」达成条件后解锁，进度见 sideProgress
+let unlocked = { boss: false, phoenix: false, frog: false, frogkid: false, egg: false, mouse: false };
+// 旁亲解锁进度按「具体角色」分别记录，避免一局游戏同时解锁多名旁亲
+let sideProgress = { kills: {}, wave: {}, clears: {} };
 const UNLOCK_HINT = {
-  boss: '🔒 尚未解锁 —— 使用任一奶龙通关「有限 20 波」模式后解锁（掌门人奶霸将踏入深渊营救主母）',
+  boss: '🔒 尚未解锁 —— 使用任一普通奶龙通关「有限 20 波」模式后解锁（掌门人奶霸将踏入深渊营救主母）',
   phoenix: '🔒 尚未解锁 —— 使用奶霸通关「有限 20 波」模式后解锁（救回迷失在怪物深渊的主母奶凰）',
+  frog: '🔒 尚未解锁 —— 使用<b>干饭奶龙</b>单局击杀 60 名敌人后解锁（奶氏旁亲·大佬奶蛙）',
+  frogkid: '🔒 尚未解锁 —— 使用<b>飞吻奶龙</b>单局打到第 6 波后解锁（奶氏旁亲·滑板小奶蛙）',
+  egg: '🔒 尚未解锁 —— 使用<b>谢礼奶龙</b>单局击杀 120 名敌人后解锁（奶氏旁亲·魔法奶蛋）',
+  mouse: '🔒 尚未解锁 —— 使用<b>郊游奶龙</b>通关「有限 20 波」模式后解锁（奶氏旁亲·外卖骑手奶团）',
 };
+// 旁亲解锁条件：每名旁亲绑定一只具体奶龙（hero），必须用不同角色分别达成，不会一局全解锁
+// kind：kills（单局击杀）/ wave（单局波次）/ clears（通关次数）
+const SIDE_UNLOCKS = [
+  { id: 'frog',    hero: 'eat',     kind: 'kills',  need: 60 },
+  { id: 'frogkid', hero: 'mua',     kind: 'wave',   need: 6 },
+  { id: 'egg',     hero: 'thanks',  kind: 'kills',  need: 120 },
+  { id: 'mouse',   hero: 'picnic',  kind: 'clears', need: 1 },
+];
+const isNormalChar = (c) => !!(c && !c.boss && !c.unlock); // 普通奶龙：非 Boss 且无解锁标记
 const isCharLocked = (c) => !!(c && c.unlock && !unlocked[c.unlock]);
 
 // ---------- DOM 引用 ----------
@@ -877,8 +920,20 @@ async function boot() {
   if (isLocalHost() && new URLSearchParams(location.search).has('debug')) {
     window.__nailong = {
       spawnEnemy, spawnBoss, startGame, pauseGame, resumeGame,
+      // 种子化调试钩子：读取当前种子 / 各流游标，或指定种子重开一局（复现用）
+      rngInfo: () => ({ seed: runSeed, urlSeed: urlSeed == null ? null : urlSeed, streams: RNG_STREAMS.slice() }),
+      setSeed: (s) => { const v = (typeof s === 'string' && !/^\d+$/.test(s)) ? hashSeed(s) : (Number(s) >>> 0); startGameWithSeed(v); return v; },
+      peekRng: (stream = 'visual', n = 4) => { const out = []; for (let i = 0; i < n; i++) out.push(+rng[stream]().toFixed(6)); return out; },
       openShop, closeShop, buyShopItem, refreshShop, temperCoin, nextWave, sellWeapon, chooseCard, forceWaveEnd: () => { waveTimer = waveDuration; },
       setGod: (on) => { P.god = !!on; },
+      // 击退调试钩子：对最近的活敌人施加一次击退（KB-01 验证用）
+      applyKnockbackTest: (kbx, kby, dur = 0.3) => {
+        const e = enemies.find(x => !x.dead);
+        if (!e) return null;
+        e.hp = 1e9; e.maxHp = 1e9; // 测试目标不被武器打死，专测击退位移
+        e.kbx = kbx; e.kby = kby; e.kb = dur;
+        return { x: e.x, y: e.y };
+      },
       selectAndStart: (id, name, mode) => {
         const c = getCharacter(id);
         pendingChar = c;
@@ -927,7 +982,9 @@ async function boot() {
       // 剧情解锁 / 团圆动画调试钩子
       unlock: (id) => unlockChar(id),
       unlocked: () => ({ ...unlocked }),
-      resetUnlock: () => { unlocked = { boss: false, phoenix: false }; saveUnlock(); refreshCharGrid(); return { ...unlocked }; },
+      resetUnlock: () => { unlocked = { boss: false, phoenix: false, frog: false, frogkid: false, egg: false, mouse: false }; sideProgress = { kills: {}, wave: {}, clears: {} }; saveUnlock(); saveSideProgress(); refreshCharGrid(); return { ...unlocked }; },
+      sideProgress: () => JSON.parse(JSON.stringify(sideProgress)),
+      checkSideUnlocks: (run) => checkSideUnlocks(run),
       playReunion: () => { showReunion(); return true; },
       closeReunion: () => { closeReunion(); return true; },
       addWeapon: (k) => {
@@ -1061,8 +1118,12 @@ async function boot() {
       primeNova: (k = 'genesis') => { const w = P.weapons[k]; if (w) w._novaT = 99; },
       primeShield: () => { P._shieldT = 0; },
       // 性能模式 / 弹体上限调试钩子
-      setPerfMode: (on) => { applyPerfMode(!!on); return perfMode; },
-      simPerf: (deltaMs, frames = 1) => { for (let i = 0; i < frames; i++) trackPerf(deltaMs); return { perfMode, fps: +perfFps.toFixed(1) }; },
+      setPerfMode: (on) => {
+        if (!on) { perfDisabled = false; perfLowT = 0; perfHighT = 0; perfNoGainT = 0; } // 手动关闭 = 干净状态，可重新自动触发
+        applyPerfMode(!!on); // 手动开启不受 perfDisabled 拦截
+        return perfMode;
+      },
+      simPerf: (deltaMs, frames = 1) => { for (let i = 0; i < frames; i++) trackPerf(deltaMs); return { perfMode, perfDisabled, fps: +perfFps.toFixed(1) }; },
       spawnTestProj: (kind = 'bun', ox = 200, oy = 0, ang = 0, homing = 0, range = 99999) => {
         const pr = spawnProj(kind, P.x + ox, P.y + oy, ang, 120, 1, 1, { homing }, range);
         return { n: projectiles.length, homing: !!pr.homing, travel: +(pr.travel || 0).toFixed(1) };
@@ -1101,7 +1162,7 @@ async function boot() {
       closeChest: () => closeChest(),
       spawnPowerAt: (kind, ox = 20, oy = 0) => spawnPower(kind, P.x + ox, P.y + oy),
       spawnOrbAt: (ox = 200, oy = 0, val = 3) => { spawnOrb(P.x + ox, P.y + oy, val); return orbs.length; },
-      samplePowerDrops: (n = 6000) => { let hit = 0; for (let i = 0; i < n; i++) if (Math.random() < POWER_DROP_CHANCE) hit++; return hit; },
+      samplePowerDrops: (n = 6000) => { let hit = 0; const sr = mulberry32(0x5EED); for (let i = 0; i < n; i++) if (sr() < POWER_DROP_CHANCE) hit++; return hit; },
       spawnShotAt: (kind = 'orb', ox = 200, oy = 0, ang = Math.PI) => { spawnEnemyShot(kind, P.x + ox, P.y + oy, ang, 120, 10, 9, 420); return enemyShots.length; },
       weaponInfo: (k) => ({ key: k, name: WEAPONS[k]?.name || '', desc: WEAPONS[k]?.desc || '', pierce: WEAPONS[k]?.pierce || 1, behavior: WEAPONS[k]?.behavior || '', tier: weaponTier(WEAPONS[k]), legendary: weaponTier(WEAPONS[k]) === 4, cat: WEAPONS[k]?.cat || '', fusion: !!WEAPONS[k]?.fusion, fusionKeys: WEAPONS[k]?.fusionKeys || null, ult: WEAPONS[k]?.ultimate?.type || '' }),
       spawnGiftAt: (kind, ox = 0, oy = 0) => {
@@ -1250,7 +1311,9 @@ async function boot() {
         enemyShotList: enemyShots.slice(0, 24).map(s => ({ kind: s.kind, x: Math.round(s.x), y: Math.round(s.y), dmg: +s.dmg.toFixed(1), travel: Math.round(s.travel || 0), range: s.range || 420 })),
         mods: { ...P.mods },
         shake: +shake.toFixed(2),
-        perfMode, fps: +perfFps.toFixed(1), maxProjectiles: MAX_PROJECTILES,
+        perfMode, perfDisabled, fps: +perfFps.toFixed(1), maxProjectiles: MAX_PROJECTILES,
+        seed: runSeed,
+        sideProgress: JSON.parse(JSON.stringify(sideProgress)),
         coupons: { ...coupons }, shopCoupon: shopCoupon ? { type: shopCoupon.type, name: shopCoupon.name, short: shopCoupon.short, desc: shopCoupon.desc, auto: true } : null,
         chestOpen, chestResult: chestResult ? { ...chestResult } : null,
         chests: pickups.filter(p => p.kind === 'chest').length,
@@ -1420,7 +1483,7 @@ function spawnObstacles() {
   const count = randInt(OBSTACLE_MIN, OBSTACLE_MAX);
   const placed = [];
   for (let i = 0; i < count; i++) {
-    const type = pool[Math.floor(Math.random() * pool.length)];
+    const type = pool[Math.floor(rnd('map') * pool.length)];
     const r = OBSTACLE_TYPES[type]?.r || 20;
     let spot = null;
     for (let attempt = 0; attempt < 160; attempt++) {
@@ -1495,7 +1558,7 @@ function spawnLandmarks() {
     }
   };
   trySpawn('lake', randInt(LAKE_MIN, LAKE_MAX));
-  if (Math.random() < FOUNTAIN_CHANCE) trySpawn('fountain', 1);
+  if (rnd('map') < FOUNTAIN_CHANCE) trySpawn('fountain', 1);
   return landmarks.length;
 }
 // 每帧：湖面高光呼吸 / 喷泉水花脉动
@@ -1850,9 +1913,21 @@ function loadSave() {
   try {
     const b = +localStorage.getItem(LS_BEST);
     if (Number.isFinite(b) && b > bestWave) bestWave = b;
-    // 解锁存档：奶霸 / 奶凰
+    // 解锁存档：奶霸 / 奶凰 / 四位旁亲
     const u = JSON.parse(localStorage.getItem(LS_UNLOCK) || 'null');
-    if (u && typeof u === 'object') unlocked = { boss: !!u.boss, phoenix: !!u.phoenix };
+    if (u && typeof u === 'object') {
+      unlocked = { boss: !!u.boss, phoenix: !!u.phoenix, frog: !!u.frog, frogkid: !!u.frogkid, egg: !!u.egg, mouse: !!u.mouse };
+    }
+    // 旁亲解锁进度（按角色分别记录）
+    const sp = JSON.parse(localStorage.getItem(LS_SIDE_PROGRESS) || 'null');
+    if (sp && typeof sp === 'object') {
+      const norm = (o) => {
+        const out = {};
+        if (o && typeof o === 'object') for (const k of Object.keys(o)) if (Number.isFinite(+o[k])) out[k] = Math.max(0, Math.floor(+o[k]));
+        return out;
+      };
+      sideProgress = { kills: norm(sp.kills), wave: norm(sp.wave), clears: norm(sp.clears) };
+    }
     const cid = localStorage.getItem(LS_CHAR);
     const c = CHARACTERS.find(x => x.id === cid);
     if (c && !isCharLocked(c)) pendingChar = c; // 已保存角色若未解锁则回退默认
@@ -1870,6 +1945,7 @@ function saveBest() { try { localStorage.setItem(LS_BEST, String(bestWave)); } c
 function saveLastChar() { try { localStorage.setItem(LS_CHAR, selectedChar.id); } catch (e) { /* ignore */ } }
 function saveMode() { try { localStorage.setItem(LS_MODE, pendingMode); } catch (e) { /* ignore */ } }
 function saveUnlock() { try { localStorage.setItem(LS_UNLOCK, JSON.stringify(unlocked)); } catch (e) { /* ignore */ } }
+function saveSideProgress() { try { localStorage.setItem(LS_SIDE_PROGRESS, JSON.stringify(sideProgress)); } catch (e) { /* ignore */ } }
 // 解锁角色（幂等）：返回 true 表示本次是新解锁
 function unlockChar(id) {
   if (!(id in unlocked)) return false;
@@ -1878,6 +1954,31 @@ function unlockChar(id) {
   saveUnlock();
   if (isNew) { try { refreshCharGrid(); } catch (e) { /* 选角界面尚未初始化 */ } }
   return isNew;
+}
+// 旁亲解锁：仅普通奶龙（不含奶霸/奶凰/旁亲自身）触发。传入当前单局数据，刷新历史最好进度并解锁达标者。
+// 返回本次新解锁的角色 id 列表（供提示用）。
+function checkSideUnlocks(run) {
+  if (!selectedChar || !isNormalChar(selectedChar)) return [];
+  const hero = selectedChar.id;
+  let changed = false;
+  if (run && Number.isFinite(run.kills)) {
+    const v = Math.max(0, Math.floor(run.kills));
+    if (v > (sideProgress.kills[hero] || 0)) { sideProgress.kills[hero] = v; changed = true; }
+  }
+  if (run && Number.isFinite(run.wave)) {
+    const v = Math.max(0, Math.floor(run.wave));
+    if (v > (sideProgress.wave[hero] || 0)) { sideProgress.wave[hero] = v; changed = true; }
+  }
+  if (run && run.cleared) { sideProgress.clears[hero] = (sideProgress.clears[hero] || 0) + 1; changed = true; }
+  if (changed) saveSideProgress();
+  const newly = [];
+  for (const s of SIDE_UNLOCKS) {
+    if (s.hero !== hero || unlocked[s.id]) continue; // 只认绑定的具体奶龙
+    const bucket = s.kind === 'kills' ? sideProgress.kills : s.kind === 'wave' ? sideProgress.wave : sideProgress.clears;
+    const cur = bucket[hero] || 0;
+    if (cur >= s.need && unlockChar(s.id)) newly.push(s.id);
+  }
+  return newly;
 }
 function updateBestRecord() {
   const el = $('#best-record');
@@ -2300,8 +2401,17 @@ function cleanupWorld() {
   uiLayer.removeChildren();
 }
 
+// 指定种子重开：调试钩子用，绕过 URL 种子直接以给定种子开局
+function startGameWithSeed(seed) {
+  seedOverride = seed >>> 0;
+  startGame();
+  seedOverride = null;
+}
+let seedOverride = null;
 function startGame() {
   SFX.select();
+  // 种子化：优先调试指定种子，其次 URL ?seed=，否则每局用新种子
+  resetRng(seedOverride != null ? seedOverride : (urlSeed != null ? urlSeed : (Date.now() >>> 0)));
   cleanupWorld();
   keys = {};
   touchActive = false; touchVec.x = 0; touchVec.y = 0;
@@ -2325,7 +2435,7 @@ function startGame() {
   refreshSynergy(); // 计算初始羁绊
   wave = 1; waveTimer = 0; waveDuration = 26; spawnAcc = 0; kills = 0; elapsed = 0; coins = 0; bossAlive = false; shake = 0; runComplete = false; gameMode = pendingMode;
   waveMod = null; // 第 1–4 波为新手期，无波次变异
-  perfLowT = 0; perfHighT = 0;
+  perfLowT = 0; perfHighT = 0; perfNoGainT = 0; perfDisabled = false; // 性能模式计时/本局禁用状态每局重置
   // 折扣券 / 怪物宝箱 / 特殊技能掉落：每局重置
   coupons = { skill: false, refresh: false }; shopCoupon = null;
   hideAwakenNotice(); lastAwakenKey = '';
@@ -2497,13 +2607,14 @@ function showHud(on) {
 
 // ---------- 自动性能模式（连续 FPS < 50 超过 2 秒触发；FPS 恢复后自动退出） ----------
 // 触发后：关闭命中粒子（hitSpark/critHit/poof/pow）、伤害飘字减半、关闭震屏，HUD 角落显示 ⚡ 性能模式图标
-let perfMode = false, perfLowT = 0, perfHighT = 0, perfFps = 60, perfTextSkip = false;
-const PERF_FPS_LOW = 50, PERF_FPS_OK = 54, PERF_HOLD_LOW = 2.0, PERF_HOLD_OK = 1.5;
+// 降载无效保护：进入后 fps 仍 < 50 持续 4s（环境锁帧，降载救不回来）→ 自动退出且本局禁用自动触发
+let perfMode = false, perfLowT = 0, perfHighT = 0, perfNoGainT = 0, perfFps = 60, perfTextSkip = false, perfDisabled = false;
+const PERF_FPS_LOW = 50, PERF_FPS_OK = 54, PERF_HOLD_LOW = 2.0, PERF_HOLD_OK = 1.5, PERF_NO_GAIN_HOLD = 4.0;
 const PERF_SKIP_FX = new Set(['hitSpark', 'critHit', 'poof', 'pow']);
 function applyPerfMode(on) {
   if (perfMode === on) return;
   perfMode = on;
-  perfLowT = 0; perfHighT = 0;
+  perfLowT = 0; perfHighT = 0; perfNoGainT = 0;
   const badge = dom.perfBadge || (dom.perfBadge = document.getElementById('perf-badge'));
   if (badge) badge.classList.toggle('on', on);
   document.body.classList.toggle('perf-mode', on);
@@ -2512,12 +2623,20 @@ function trackPerf(deltaMs) {
   const ms = Math.max(1, deltaMs || 16.7);
   perfFps = 1000 / ms;
   if (!perfMode) {
+    if (perfDisabled) return; // 本局已判定锁帧：不再自动降载
     if (perfFps < PERF_FPS_LOW) { perfLowT += ms / 1000; if (perfLowT >= PERF_HOLD_LOW) applyPerfMode(true); }
     else perfLowT = 0;
   } else if (perfFps >= PERF_FPS_OK) {
+    perfNoGainT = 0;
     perfHighT += ms / 1000;
     if (perfHighT >= PERF_HOLD_OK) applyPerfMode(false);
-  } else perfHighT = 0;
+  } else if (perfFps >= PERF_FPS_LOW) {
+    perfHighT = 0; perfNoGainT = 0; // 部分有效（50–54）：重置无效计时，保持性能模式继续观察
+  } else {
+    perfHighT = 0;
+    perfNoGainT += ms / 1000;
+    if (perfNoGainT >= PERF_NO_GAIN_HOLD) { perfDisabled = true; applyPerfMode(false); }
+  }
 }
 
 // ---------- 主循环 ----------
@@ -2783,27 +2902,28 @@ function updatePerks(dt) {
       SFX.shoot();
     }
   }
-  // 奶鼠「烟雾弹」：每 9 秒扔出烟雾弹，震伤并减速 160 半径内敌人，自身隐身无敌 1 秒（击杀掠夺金币见 killEnemy）
-  if (perk === 'mouse') {
+  // 奶团「极速配送」：每 9 秒召唤外卖骑手，向 6 名敌人投递订单（追踪弹 + 命中掉金币）；被动好评返现见 killEnemy
+  if (perk === 'delivery') {
     perkState.sunrise += dt;
     if (perkState.sunrise >= 9) {
       perkState.sunrise -= 9;
-      P.invuln = Math.max(P.invuln, 1.0);
-      showBanner('💨 烟雾弹！');
+      showBanner('🛵 极速配送！订单来了');
       SFX.select();
-      const smoke = new Graphics();
-      smoke.circle(0, 0, 150).fill({ color: 0x9aa3ad, alpha: 0.22 });
-      smoke.circle(0, 0, 100).fill({ color: 0xc9d1d9, alpha: 0.18 });
-      smoke.circle(0, 0, 150).stroke({ width: 3, color: 0xdfe5ea, alpha: 0.42 });
-      smoke.position.set(P.x, P.y);
-      playCustomFx(() => smoke, 0.75, (dtx, f) => {
-        f.sp.alpha = Math.max(0, 0.62 - f.life / 0.75 * 0.62);
-        f.sp.scale.set(0.6 + (f.life / 0.75) * 0.7);
-      });
-      for (const e of enemies) {
-        if (e.dead || dist2(P.x, P.y, e.x, e.y) > 160 * 160) continue;
-        damageEnemy(e, 28 * dmgMul(), P.x, P.y);
-        e.slow = Math.max(e.slow || 0, 2.0);
+      playFx('star', P.x, P.y, { scale: 1.3, tint: 0xe0574a });
+      const targets = enemies.filter(e => !e.dead).slice(0, 6);
+      if (targets.length) {
+        for (const t of targets) {
+          const a = Math.atan2(t.y - P.y, t.x - P.x);
+          spawnProj('coin', P.x, P.y, a, 340, 26 * dmgMul(), 1,
+            { homing: 3.2, delivery: true, tint: 0xffd166 }, 620);
+        }
+      } else {
+        // 无敌人时向四周撒出订单弹，避免空放
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + elapsed;
+          spawnProj('coin', P.x, P.y, a, 300, 26 * dmgMul(), 1,
+            { homing: 2.4, delivery: true, tint: 0xffd166 }, 520);
+        }
       }
     }
   }
@@ -3883,8 +4003,8 @@ function makeEnemyEntity(type, x, y, elite) {
     burn: 0, slow: 0, burnAcc: 0, burnTick: 0,
     dead: false, barShowT: 0, lastDmg: null,
     surge, phase2: false, followT: 0, trailT: 0, // 血月狂怒 / Boss 二阶段 / 延迟追弹 / 冲刺火尾
-    dashCd: 3, dashT: 0, atkCd: rand(1.4, 2.8), frogLeapT: 0,
-    skillCd: rand(1.6, 3.4), leapT: 0, skillPhase: 0, skillTimer: 0, // 小 Boss / Boss 技能冷却、跳跃、死神三段轮换与延迟冲击波
+    dashCd: 3, dashT: 0, atkCd: rand(1.4, 2.8, 'spawn'), frogLeapT: 0,
+    skillCd: rand(1.6, 3.4, 'spawn'), leapT: 0, skillPhase: 0, skillTimer: 0, // 小 Boss / Boss 技能冷却、跳跃、死神三段轮换与延迟冲击波
   };
   // 血月狂怒视觉：精英 / Boss 身上套一圈赤红怒环（普通怪不加，避免画面过度拥挤）
   if (surge && (elite || isBossLike)) {
@@ -3945,7 +4065,7 @@ function buildWaveStats(w = wave) {
 function spawnEnemy(forceElite = false) {
   // 刷怪类型（按概率分层，只在对应波次解锁新种类；wave1–2 仍只有史莱姆，wave3–4 仍是 岩石/蝙蝠/史莱姆）：
   //   wave≥3 岩石怪 12% / 蝙蝠 30%；wave≥5 幽灵 14%；wave≥6 毒蛙 12%；wave≥7 鬼火 10%；wave≥9 水母 8%
-  const r = Math.random();
+  const r = rnd('spawn');
   let type = 'slime';
   if (wave >= 3 && r < 0.12) type = 'rock';
   else if (wave >= 3 && r < 0.42) type = 'bat';
@@ -3953,11 +4073,11 @@ function spawnEnemy(forceElite = false) {
   else if (wave >= 6 && r < 0.68) type = 'frog';
   else if (wave >= 7 && r < 0.78) type = 'wisp';
   else if (wave >= 9 && r < 0.86) type = 'jellyfish';
-  const elite = forceElite || (wave >= ELITE.minWave && Math.random() < Math.min(1, eliteChanceFor(wave) + waveModEliteAdd()));
+  const elite = forceElite || (wave >= ELITE.minWave && rnd('spawn') < Math.min(1, eliteChanceFor(wave) + waveModEliteAdd()));
 
   // 屏幕边缘外生成
-  const ang = rand(0, Math.PI * 2);
-  const R = Math.max(app.screen.width, app.screen.height) * 0.62 + rand(40, 160);
+  const ang = rand(0, Math.PI * 2, 'spawn');
+  const R = Math.max(app.screen.width, app.screen.height) * 0.62 + rand(40, 160, 'spawn');
   const x = clamp(P.x + Math.cos(ang) * R, 30, WORLD_W - 30);
   const y = clamp(P.y + Math.sin(ang) * R, 30, WORLD_H - 30);
   return makeEnemyEntity(type, x, y, elite);
@@ -3973,7 +4093,7 @@ function spawnEnemies(dt) {
   while (spawnAcc >= 1) {
     spawnAcc -= 1;
     let n = 1;
-    if (batchChance > 0 && Math.random() < batchChance) n = 2;
+    if (batchChance > 0 && rnd('spawn') < batchChance) n = 2;
     for (let k = 0; k < n && enemies.length < aliveCap; k++) spawnEnemy();
   }
   if (spawnAcc > 4) spawnAcc = 4; // 防止长时间暂停/卡顿后一次性爆刷
@@ -4286,17 +4406,20 @@ function updateEnemies(dt) {
     const d2v = dx * dx + dy * dy;
     const d = Math.sqrt(d2v) || 1;
     dx /= d; dy /= d;
-    // 击退
+    // 击退：击退期间同步削弱追击速度，避免两者反向抵消让击退手感丢失（KB-01）
+    let kbChaseMul = 1;
     if (e.kb > 0) {
       e.x += e.kbx * dt; e.y += e.kby * dt;
       e.kb -= dt;
+      kbChaseMul = 0.15;
     }
     const slowMul = e.slow > 0 ? 0.55 : 1;
     if (e.slow > 0) e.slow -= dt;
     const dashMul = e.grandBoss && e.dashT > 0 ? (e.type === 'reaper' ? 2.4 : 3) : 1;
     const leapMul = (e.leapT > 0 || e.frogLeapT > 0) ? 2.9 : 1;
-    e.x = clamp(e.x + dx * e.speed * slowMul * dashMul * leapMul * dt, 20, WORLD_W - 20);
-    e.y = clamp(e.y + dy * e.speed * slowMul * dashMul * leapMul * dt, 20, WORLD_H - 20);
+    const chaseStep = e.speed * slowMul * dashMul * leapMul * kbChaseMul * dt;
+    e.x = clamp(e.x + dx * chaseStep, 20, WORLD_W - 20);
+    e.y = clamp(e.y + dy * chaseStep, 20, WORLD_H - 20);
     if (obstacles.length || landmarks.length) resolveSolids(e, e.r * 0.85, P.x, P.y); // 障碍物 / 湖泊挡路（沿切线绕过）
     e.sprite.position.set(e.x, e.y);
 
@@ -4359,7 +4482,7 @@ function damageEnemy(e, dmg, hx, hy, def = null) {
   if (!e || e.dead) return;
   const burnBase = dmg;
   const cc = critChance();
-  const crit = cc > 0 && Math.random() < cc;
+  const crit = cc > 0 && rnd('crit') < cc;
   if (crit) dmg *= 2.3; // 暴击伤害 ×2.3
   e.hp -= dmg;
   e.flicker = 0.08;
@@ -4413,7 +4536,7 @@ function damageEnemy(e, dmg, hx, hy, def = null) {
   // 打击反馈：hit-spark / crit-hit 朝右绘制、pivot=命中点 → 按「命中来向」旋转（无来向时默认朝右）
   const hitRot = (hx != null && hy != null) ? Math.atan2(e.y - hy, e.x - hx) : 0;
   if (crit) playFx('critHit', e.x, e.y, { scale: 0.7, rot: hitRot });
-  else if (Math.random() < 0.5) playFx('hitSpark', e.x, e.y, { scale: 0.55, rot: hitRot });
+  else if (rnd('visual') < 0.5) playFx('hitSpark', e.x, e.y, { scale: 0.55, rot: hitRot });
   SFX.hit();
   if (e.hp <= 0) killEnemy(e);
 }
@@ -4425,8 +4548,10 @@ function killEnemy(e) {
   kills++;
   // 奶蛙「收保护费」：击杀敌人额外 +2 金币
   if (selectedChar.perk === 'frog') coins += 2;
-  // 奶鼠「海盗掠夺」：击杀敌人 20% 概率额外 +2 金币
-  if (selectedChar.perk === 'mouse' && Math.random() < 0.2) coins += 2;
+  // 奶团「好评返现」：击杀敌人 25% 概率额外 +2 金币
+  if (selectedChar.perk === 'delivery' && rnd('loot') < 0.25) coins += 2;
+  // 旁亲解锁进度：单局击杀达阈值时检查（kills 逐 1 递增，必然经过阈值，避免频繁写存档）
+  if (kills === 60 || kills === 120) checkSideUnlocks({ kills });
   // 吸血獠牙：每层击杀回复 1% 最大生命（最多 3 层 → 3%）
   if (P.mods.lifesteal > 0) {
     const hv = maxHpTotal() * MOD_PER.lifesteal * P.mods.lifesteal;
@@ -4443,7 +4568,7 @@ function killEnemy(e) {
     playFx('poof', e.x, e.y, { scale: 0.55 });
   }
   // 血月狂怒（第 15 波起）：小怪阵亡时「狂怒爆裂」——精英必爆一圈暗影弹，普通怪 22% 概率爆 4 枚
-  if (e.surge && !e.bossLike && !e.noBurst && (e.elite || Math.random() < 0.22)) {
+  if (e.surge && !e.bossLike && !e.noBurst && (e.elite || rnd('loot') < 0.22)) {
     const cnt = e.elite ? 6 : 4;
     const off = rand(0, Math.PI * 2);
     for (let k = 0; k < cnt; k++) spawnEnemyShot('darkOrb', e.x, e.y, off + (k / cnt) * Math.PI * 2, 165, Math.max(3, e.dmg * 0.35), 8, 300);
@@ -4461,11 +4586,11 @@ function killEnemy(e) {
     spawnOrb(e.x + rand(-14, 14), e.y + rand(-14, 14), per);
   }
   // 偶掉爱心
-  if (Math.random() < (e.bossLike ? 1 : 0.02)) spawnPickup('heart', e.x, e.y);
+  if (rnd('loot') < (e.bossLike ? 1 : 0.02)) spawnPickup('heart', e.x, e.y);
   // 小怪极小概率掉落特殊技能（吸星大法 / 清屏一击 / 龙神庇护）；Boss / 小 Boss 不掉落
   if (!e.bossLike) {
     const ch = e.elite ? POWER_DROP_CHANCE_ELITE : POWER_DROP_CHANCE;
-    if (Math.random() < ch) {
+    if (rnd('loot') < ch) {
       const a = rand(0, Math.PI * 2), rr = rand(8, 26);
       spawnPower(rollPowerKind(),
         clamp(e.x + Math.cos(a) * rr, 24, WORLD_W - 24),
@@ -4685,6 +4810,12 @@ function updateProjectiles(dt) {
         const rr = e.r + hitPad;
         if (dist2(p.x, p.y, e.x, e.y) > rr * rr) continue;
         damageEnemy(e, p.dmg, p.x, p.y, p.def || { burn: p.burn, slow: p.slow, chain: p.chain });
+        // 奶团「极速配送」：订单弹命中掉落金币（好评返现）
+        if (p.def?.delivery) {
+          coins += 1;
+          spawnDmgText('+1', e.x, e.y - e.r - 6, 0xffd166, false, { noJitter: true, vy: -16 });
+          updateHUD();
+        }
         // 星界麒麟觉醒：撕咬点燃 3.5 秒圣火（每 0.4s 跳 50% 弹体伤害）
         if (p.holyBurn && !e.dead) {
           e.burn = Math.max(e.burn || 0, 3.5);
@@ -5321,7 +5452,7 @@ function rollStructureDrop(type) {
   const t = STRUCT_TYPES[type];
   if (!t) return 0;
   const chance = t.dropChance != null ? t.dropChance : 0.6;
-  if (Math.random() >= chance) return 0;
+  if (rnd('map') >= chance) return 0;
   return randInt(t.drops[0], t.drops[1]);
 }
 
@@ -5353,6 +5484,8 @@ function nextWave() {
   if (runComplete) return;
   wave++;
   if (wave > bestWave) { bestWave = wave; saveBest(); }
+  // 旁亲解锁：普通奶龙单局到达第 N 波（如小奶蛙需第 6 波）
+  checkSideUnlocks({ wave });
   const bossType = bossTypeForWave(wave);
   // 大关卡 Boss 波 36 秒，普通波 26 秒
   waveDuration = bossType ? 36 : 26;
@@ -5403,7 +5536,7 @@ function nextWave() {
 function spawnWaveBoss(type) {
   const t = type && ENEMY_TYPES[type] ? type : 'boss';
   bossAlive = true;
-  const ang = rand(0, Math.PI * 2);
+  const ang = rand(0, Math.PI * 2, 'spawn');
   const R = Math.max(app.screen.width, app.screen.height) * 0.6;
   const x = clamp(P.x + Math.cos(ang) * R, 50, WORLD_W - 50);
   const y = clamp(P.y + Math.sin(ang) * R, 50, WORLD_H - 50);
@@ -5526,7 +5659,7 @@ function chooseCard(idx) {
     P.hp = Math.min(maxHpTotal(), P.hp + 25);
     const owned = Object.keys(P.weapons).filter(k => P.weapons[k].level < 6);
     if (owned.length) {
-      const k = owned[Math.floor(Math.random() * owned.length)];
+      const k = owned[Math.floor(rnd('loot') * owned.length)];
       const prev = P.weapons[k].level;
       P.weapons[k].level++;
       afterWeaponLevelUp(k, prev);
@@ -5617,7 +5750,7 @@ const COUPON_DEFS = {
 function rollCouponRaw(chance = couponChance) {
   const pool = Object.keys(COUPON_DEFS).filter(t => !coupons[t]);
   if (!pool.length) return null;
-  if (Math.random() >= chance) return null;
+  if (rnd('shop') >= chance) return null;
   const type = pool[randInt(0, pool.length - 1)];
   return { type, ...COUPON_DEFS[type] };
 }
@@ -5705,7 +5838,7 @@ function pickNewWeapons(keys, n) {
     if (!cand.length) break;
     let total = 0;
     for (const k of cand) total += newWeaponWeight(k);
-    let r = Math.random() * total;
+    let r = rnd('shop') * total;
     let chosen = cand[cand.length - 1];
     for (const k of cand) {
       r -= newWeaponWeight(k);
@@ -6300,13 +6433,19 @@ function handleLimitedVictory() {
   const id = selectedChar.id;
   victoryUnlockMsg = '';
   reunionPending = false;
+  const SIDE_NAME = { frog: '奶蛙', frogkid: '小奶蛙', egg: '奶蛋', mouse: '奶团' };
+  const msgs = [];
   if (id === 'boss') {
     const isNew = unlockChar('phoenix');
-    victoryUnlockMsg = isNew ? '🔓 解锁新角色：<b>奶凰</b>（奶氏家族主母）' : '💞 奶氏家族已团圆 · <b>奶凰</b> 已可使用';
+    msgs.push(isNew ? '🔓 解锁新角色：<b>奶凰</b>（奶氏家族主母）' : '💞 奶氏家族已团圆 · <b>奶凰</b> 已可使用');
     reunionPending = true;
   } else if (id !== 'phoenix') {
-    if (unlockChar('boss')) victoryUnlockMsg = '🔓 解锁新角色：<b>奶霸</b>（奶氏家族掌门人）';
+    if (unlockChar('boss')) msgs.push('🔓 解锁新角色：<b>奶霸</b>（奶氏家族掌门人）');
+    // 普通奶龙通关：结算旁亲解锁（奶团需通关；其余按已累计进度达标）
+    const newly = checkSideUnlocks({ cleared: true });
+    for (const sid of newly) msgs.push(`🔓 解锁旁亲：<b>${SIDE_NAME[sid] || sid}</b>`);
   }
+  victoryUnlockMsg = msgs.join('<br>');
 }
 function showReunion() {
   const el = $('#reunion');
@@ -6366,7 +6505,7 @@ function openReviveChallenge() {
 // 只负责出题与记录标题（P0-4）：倒计时/容错/resolved 的重置只在 openReviveChallenge 首次开启时进行。
 // 「换一首」调用本函数换题，必须保留剩余时间与已错次数，否则换题严格优于继续答题、且可错 2 次后换题排除全部选项。
 function newReviveQuiz() {
-  reviveQuiz = makeQuiz(Math.random, reviveLastTitle);
+  reviveQuiz = makeQuiz(() => rnd('quiz'), reviveLastTitle);
   if (reviveQuiz) reviveLastTitle = reviveQuiz.poem.t;
 }
 

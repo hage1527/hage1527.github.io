@@ -1,6 +1,7 @@
-// 16 只可选角色：12 只奶龙 + 4 位奶氏家族旁亲（奶蛙 / 小奶蛙 / 奶蛋 / 奶鼠）。
+// 16 只可选角色：12 只奶龙 + 4 位奶氏家族旁亲（奶蛙 / 小奶蛙 / 奶蛋 / 奶团）。
 // 每只对应 assets/characters/<id>.png 一张立绘。
 // perk 为技能标识，具体逻辑在 game.js 的 updatePerks / hurtPlayer 等钩子中实现。
+// 旁亲 unlock 字段：由「普通奶龙（不含奶霸/奶凰）」达成条件后解锁，条件见 game.js 的 SIDE_UNLOCKS。
 
 export const CHARACTERS = [
   {
@@ -99,12 +100,12 @@ export const CHARACTERS = [
     base: { maxHp: 170, speed: 210, damage: 1.2, fireRate: 1.1, pickup: 1.4, armor: 4, regen: 0 },
     weapon: 'phoenixWing', size: 1.18,
   },
-  // —— 奶氏家族旁亲（旁系家族成员）：奶蛙 / 小奶蛙 / 奶蛋 / 奶鼠 ——
+  // —— 奶氏家族旁亲（旁系家族成员）：奶蛙 / 小奶蛙 / 奶蛋 / 奶团 ——
   {
     id: 'frog', label: '奶蛙', name: '奶蛙', emoji: '🕶️',
     tagline: '奶氏家族旁亲 · 黑风衣一甩，大佬登场',
     skillName: '大佬威压', skillDesc: '被动「大佬威压」：周身 140 半径暗红气场，每 0.5 秒灼伤并减速圈内敌人；击杀敌人额外 +2 金币',
-    perk: 'frog', accent: '#c94a4a',
+    perk: 'frog', accent: '#c94a4a', unlock: 'frog',
     base: { maxHp: 110, speed: 215, damage: 1.05, fireRate: 1.0, pickup: 1.0, armor: 2, regen: 0 },
     weapon: 'bone', size: 1.06,
   },
@@ -112,7 +113,7 @@ export const CHARACTERS = [
     id: 'frogkid', label: '小奶蛙', name: '小奶蛙', emoji: '🛹',
     tagline: '奶氏家族旁亲 · 街头最靓的崽',
     skillName: '滑板冲刺', skillDesc: '移动速度 +15%、攻击速度 +18%；每 7 秒踩滑板朝敌人冲刺（冲刺中无敌，撞击造成 55 伤害并击退）',
-    perk: 'frogkid', accent: '#8b7bff',
+    perk: 'frogkid', accent: '#8b7bff', unlock: 'frogkid',
     base: { maxHp: 95, speed: 242, damage: 1.0, fireRate: 1.18, pickup: 1.15, armor: 0, regen: 0 },
     weapon: 'coin', size: 0.92,
   },
@@ -120,15 +121,15 @@ export const CHARACTERS = [
     id: 'egg', label: '奶蛋', name: '奶蛋', emoji: '🪄',
     tagline: '奶氏家族旁亲 · 星星礼帽一挥，魔法登场',
     skillName: '星星魔法', skillDesc: '每 9 秒挥动魔法棒放出 6 枚追踪星弹，命中减速敌人 1.4 秒；基础伤害 +8%',
-    perk: 'egg', accent: '#a98bff',
+    perk: 'egg', accent: '#a98bff', unlock: 'egg',
     base: { maxHp: 95, speed: 205, damage: 1.08, fireRate: 1.0, pickup: 1.1, armor: 0, regen: 0 },
     weapon: 'thunder', size: 1.0,
   },
   {
-    id: 'mouse', label: '奶鼠', name: '奶鼠', emoji: '🏴‍☠️',
-    tagline: '奶氏家族旁亲 · 独眼小海盗，机灵又神气',
-    skillName: '海盗掠夺', skillDesc: '击杀敌人 20% 概率额外 +2 金币；每 9 秒扔出烟雾弹：震伤并减速 160 半径内敌人，自身隐身无敌 1 秒',
-    perk: 'mouse', accent: '#e0574a',
+    id: 'mouse', label: '奶团', name: '奶团', emoji: '🛵',
+    tagline: '奶氏家族旁亲 · 外卖骑手，送啥都快',
+    skillName: '极速配送', skillDesc: '被动「好评返现」：击杀敌人 25% 概率额外 +2 金币；每 9 秒召唤外卖骑手，向全场敌人投递 6 份订单造成追踪伤害，命中掉落金币',
+    perk: 'delivery', accent: '#e0574a', unlock: 'mouse',
     base: { maxHp: 100, speed: 228, damage: 1.02, fireRate: 1.08, pickup: 1.15, armor: 1, regen: 0 },
     weapon: 'dart', size: 0.95,
   },
