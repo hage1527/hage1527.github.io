@@ -2034,7 +2034,7 @@ function refreshCharGrid() {
     const locked = isCharLocked(c);
     el.className = 'char-card' + (c.id === pendingChar.id ? ' active' : '') + (c.boss ? ' boss-card' : '') + (locked ? ' locked' : '');
     el.innerHTML = charCardInner(c);
-    el.title = locked ? (UNLOCK_HINT[c.unlock] || '未解锁') : '';
+    el.title = locked ? (UNLOCK_HINT[c.unlock] || '未解锁').replace(/<[^>]+>/g, '') : '';
   });
   renderCharDetail(pendingChar);
 }
@@ -2106,7 +2106,8 @@ function renderCharDetail(c) {
   if (locked) {
     // 未解锁：隐藏技能名称、描述与属性，只给出解锁条件
     $('#sel-skill-name').textContent = '🔒 技能未解锁';
-    $('#sel-skill-desc').textContent = UNLOCK_HINT[c.unlock] || '通关有限模式后解锁';
+    // 解锁提示里含 <b> 角色名（静态可信 HTML），用 innerHTML 渲染成加粗而不是显示字面标签
+    $('#sel-skill-desc').innerHTML = UNLOCK_HINT[c.unlock] || '通关有限模式后解锁';
     $('#sel-stats').innerHTML = '<div style="grid-column:1/-1">解锁后可查看技能与属性</div>';
     return;
   }

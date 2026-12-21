@@ -7,7 +7,8 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>进击的奶龙</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦖</text></svg>">
+<link rel="icon" type="image/png" href="./assets/favicon.png">
+<link rel="apple-touch-icon" href="./assets/favicon.png">
 <style>
   :root {
     --gold:#ffd93d;
@@ -581,7 +582,7 @@
   }
   .spk { fill:#ffe066; transform-box:fill-box; transform-origin:50% 50%; animation:sparkRise 1.9s ease-out infinite; opacity:0; }
   /* 嘴里刚喷出的小火苗：从嘴部尖端向右扩张，与大火焰衔接；以左端为轴快速跳动 */
-  .hero-art .fire-jet { transform-box:fill-box; transform-origin:0% 50%; animation:jetFlick .38s ease-in-out infinite alternate; }
+  .hero-art .fire-jet, .load-hero .fire-jet { transform-box:fill-box; transform-origin:0% 50%; animation:jetFlick .38s ease-in-out infinite alternate; }
   .fj-o { fill:#ff4a1a; }
   .fj-m { fill:#ff9b1f; }
   .fj-i { fill:#ffe14d; }
@@ -599,7 +600,7 @@
     100% { transform:translate(14px, -30px) scale(1.05); opacity:0; }
   }
   .hero-art .flame-author {
-    font-family:"Microsoft YaHei","PingFang SC",sans-serif; font-size:24px; font-weight:900;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif; font-size:20px; font-weight:900;
     fill:#fffbe8; stroke:#8a1e00; stroke-width:3.6px; paint-order:stroke fill; stroke-linejoin:round;
     letter-spacing:1px;
     filter:drop-shadow(0 0 7px rgba(255,96,20,.95)) drop-shadow(0 2px 2px rgba(70,10,0,.65));
@@ -616,7 +617,7 @@
     50% { transform:translateY(-1.6px); opacity:.94; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fl-o, .fl-m, .fl-i, .fl-c, .spk, .hero-art .flame-author, .hero-dragon, .hero-art .fire-jet { animation:none !important; transform:none !important; }
+    .fl-o, .fl-m, .fl-i, .fl-c, .spk, .hero-art .flame-author, .hero-dragon, .hero-art .fire-jet, .load-hero .fire-jet { animation:none !important; transform:none !important; }
     .spk { opacity:.9; }
   }
   .best-record { margin-top:10px; font-size:13px; font-weight:800; color:#ffd93d; letter-spacing:.5px; }
@@ -1002,11 +1003,12 @@
   /* ---------- 加载 ---------- */
   #loading {
     position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:16px; background:linear-gradient(160deg,#1b2a3a,#0d1117); color:#ffe066;
+    gap:12px; background:linear-gradient(160deg,#1b2a3a,#0d1117); color:#ffe066;
     font-size:22px; letter-spacing:2px; z-index:50;
   }
-  .spin { width:44px; height:44px; border:5px solid rgba(255,224,80,.25); border-top-color:#ffd93d; border-radius:50%; animation:spin 1s linear infinite; }
-  @keyframes spin { to { transform:rotate(360deg); } }
+  /* 加载动画：首页喷火的奶龙（复用 hero 立绘 + 四层火焰 + 火星，纯 CSS 跳动） */
+  .load-hero { width:min(380px, 78vw); line-height:0; margin-bottom:-2px; filter:drop-shadow(0 10px 16px rgba(0,0,0,.55)); }
+  .load-hero svg { display:block; width:100%; height:auto; overflow:visible; }
   .hint { color:#8fa3b8; font-size:13px; letter-spacing:1px; }
 
   /* ---------- 90% 舞台自适应：矮屏（如 1280×800 → 舞台 1152×720）压缩纵向留白 ---------- */
@@ -1380,7 +1382,7 @@
           <!-- ===== 奶龙立绘（朝右喷火；白底已抠除为透明 PNG，2.3x 分辨率） ===== -->
           <image class="hero-dragon" href="./assets/characters/hero-dragon.png" x="-38" y="0" width="204.2" height="186"/>
 
-          <!-- 火焰整体绕嘴部顺时针倾 14°，喷向右下；作者名在组内反向旋转保持水平 -->
+          <!-- 火焰整体绕嘴部顺时针倾 14°，喷向右下；作者名随火焰同角度倾斜，与火苗方向一致 -->
           <g transform="rotate(14 144 70)">
           <!-- ===== 从奶龙嘴里刚喷出的小火苗（与嘴留一点间隙、向右扩张并入大火焰） ===== -->
           <g transform="translate(8 0)">
@@ -1412,9 +1414,9 @@
               <circle class="spk" cx="318" cy="66" r="2.2"/>
             </g>
 
-            <!-- ===== 火焰中的作者姓名（暖白字 + 深红描边 + 发光） ===== -->
-            <g class="hero-author" transform="rotate(-14 266 92)">
-              <text class="flame-author" x="266" y="92" text-anchor="middle">AIGC-孙博文</text>
+            <!-- ===== 火焰中的作者姓名（暖白字 + 深红描边 + 发光）：与外层火焰同倾角（+14°），沿火苗方向排列 ===== -->
+            <g class="hero-author">
+              <text class="flame-author" x="264" y="104" text-anchor="middle">AIGC-孙博文</text>
             </g>
           </g>
           </g>
@@ -1617,11 +1619,53 @@
     </div>
   </div>
 
-  <!-- 加载 -->
+  <!-- 加载：首页喷火奶龙（同一只 hero-dragon + 四层火焰 + 火星，纯 CSS 动画） -->
   <div id="loading">
-    <div style="font-size:44px">🦖</div>
+    <div class="load-hero" aria-hidden="true">
+      <svg viewBox="0 0 360 186" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <path id="loadFlameBody" d="M172 84
+            C 180 62 204 52 224 60
+            C 228 40 254 30 278 40
+            C 270 50 274 60 288 64
+            C 300 48 330 44 348 60
+            C 334 68 332 80 344 90
+            C 356 102 352 120 330 126
+            C 320 142 292 146 276 134
+            C 262 144 236 144 222 132
+            C 204 142 180 130 176 110
+            C 168 104 166 92 172 84 Z"/>
+        </defs>
+        <image class="hero-dragon" href="./assets/characters/hero-dragon.png" x="-38" y="0" width="204.2" height="186"/>
+        <g transform="rotate(14 144 70)">
+          <g transform="translate(8 0)">
+            <g class="fire-jet">
+              <path class="fj-o" d="M144 68 C 152 58 160 62 168 56 C 178 50 188 56 196 64 C 188 70 190 76 196 84 C 186 90 176 84 168 84 C 158 84 150 78 144 74 Z"/>
+              <path class="fj-m" d="M145 69 C 153 62 160 65 168 60 C 177 56 184 60 190 66 C 184 71 185 76 190 81 C 182 85 174 80 168 80 C 158 80 151 76 145 73 Z"/>
+              <path class="fj-i" d="M146 69 C 154 65 160 67 168 64 C 175 62 180 64 185 68 C 180 71 180 75 185 78 C 178 81 172 77 167 77 C 158 77 151 74 146 72 Z"/>
+              <path class="fj-c" d="M147 70 C 155 67 161 69 168 67 C 173 66 177 67 180 70 C 176 72 176 74 180 76 C 174 78 169 75 164 75 C 156 75 151 73 147 71 Z"/>
+            </g>
+          </g>
+          <g transform="translate(3 -28)">
+            <g class="flames">
+              <use href="#loadFlameBody" class="fl-o"/>
+              <g transform="translate(42.4 16.8) scale(0.8)"><use href="#loadFlameBody" class="fl-m"/></g>
+              <g transform="translate(84.48 41.28) scale(0.52)"><use href="#loadFlameBody" class="fl-i"/></g>
+              <g transform="translate(128.2 63.4) scale(0.28)"><use href="#loadFlameBody" class="fl-c"/></g>
+            </g>
+            <g class="sparks">
+              <circle class="spk" cx="232" cy="46" r="3"/>
+              <circle class="spk" cx="306" cy="36" r="2.6"/>
+              <circle class="spk" cx="336" cy="112" r="3"/>
+              <circle class="spk" cx="264" cy="140" r="2.4"/>
+              <circle class="spk" cx="202" cy="56" r="2.2"/>
+              <circle class="spk" cx="318" cy="66" r="2.2"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
     <div>进击的奶龙 · 加载中</div>
-    <div class="spin"></div>
     <div class="hint">正在召唤奶龙...</div>
   </div>
 </div><!-- /#stage -->
