@@ -6438,8 +6438,11 @@ function handleLimitedVictory() {
   const msgs = [];
   if (id === 'boss') {
     const isNew = unlockChar('phoenix');
-    msgs.push(isNew ? '🔓 解锁新角色：<b>奶凰</b>（奶氏家族主母）' : '💞 奶氏家族已团圆 · <b>奶凰</b> 已可使用');
-    reunionPending = true;
+    // 解锁剧情（团圆动画 + 解锁提示）只在首次解锁奶凰时播放；已解锁后奶霸再次通关直接进普通通关面板
+    if (isNew) {
+      msgs.push('🔓 解锁新角色：<b>奶凰</b>（奶氏家族主母）');
+      reunionPending = true;
+    }
   } else if (id !== 'phoenix') {
     if (unlockChar('boss')) msgs.push('🔓 解锁新角色：<b>奶霸</b>（奶氏家族掌门人）');
     // 普通奶龙通关：结算旁亲解锁（奶团需通关；其余按已累计进度达标）
